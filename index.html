@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stars</title>
+<title>Drift</title>
 <meta name="claude:search" content="A keyword-only thinking toy on a black night sky. Every topic is a small glowing star character with two pill eyes. Tap a star and its connected keywords light up around it as a new constellation, while the path you took fades to the top. Tap the empty sky for a shooting star to a random topic. Like a mind map or a curiosity rabbit hole, playable on a phone or a TV with arrow keys.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
 <style>
@@ -54,7 +54,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
   <svg id="lines"></svg>
   <div id="stars"></div>
 </div>
-<div class="mark" id="brand">stars</div>
+<div class="mark" id="brand">drift</div>
 <div class="mark" id="world"></div>
 <div id="hint"></div>
 
@@ -336,7 +336,7 @@ function drawDust(){const W=innerWidth,H=innerHeight,dpr=devicePixelRatio||1;dus
  for(let i=0;i<n;i++){c.globalAlpha=.08+r()*.35;c.fillStyle='#fff';const z=r()<.08?1.6:.9;c.beginPath();c.arc(r()*W,r()*H,z,0,7);c.fill()}}
 
 let cur=root,shooting=false;
-try{const saved=localStorage.getItem('stars.at');if(saved){const hit=all.find(n=>pathName(n)===saved);if(hit)cur=hit}}catch(e){}
+try{const saved=localStorage.getItem('drift.at');if(saved){const hit=all.find(n=>pathName(n)===saved);if(hit)cur=hit}}catch(e){}
 function pathName(n){const a=[];for(let q=n;q&&q!==root;q=q.p)a.unshift(q.n);return a.join('/')}
 
 function layout(){
@@ -398,7 +398,7 @@ function render(anim,from){
  if(from==='key'){const f=starsEl.querySelector('.star.k,.star.n');f&&f.focus()}
 }
 
-function go(n,viaKey){if(shooting)return;cur=n;try{localStorage.setItem('stars.at',pathName(n))}catch(e){}render(true,viaKey?'key':null)}
+function go(n,viaKey){if(shooting)return;cur=n;try{localStorage.setItem('drift.at',pathName(n))}catch(e){}render(true,viaKey?'key':null)}
 
 function shoot(px,py){
  if(shooting)return;
