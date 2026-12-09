@@ -1,8 +1,8 @@
-# drift
+# hop
 
 A keyword-only thinking toy for deciding what to watch next on YouTube. Every topic is a glowing star character on a night sky. Tap a star and its connected keywords light up as a new constellation, while the path you took fades to the top.
 
-**Try it:** https://prashaaant.github.io/drift/
+**Try it:** https://prashaaant.github.io/hop/
 
 - Tap a star to go deeper. Tap a faint star at the top to go back.
 - Tap the empty sky for a shooting star to a random topic.
