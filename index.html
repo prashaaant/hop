@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asterism</title>
+<meta name="claude:search" content="A keyword-only thinking toy on a black night sky. Every topic is a small glowing star character with two pill eyes. Tap a star and its connected keywords light up around it as a new constellation, while the path you took fades to the top. Tap the empty sky for a shooting star to a random topic. Like a mind map or a curiosity rabbit hole, playable on a phone or a TV with arrow keys.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* VOICE: quiet, playful, nothing to read but keywords
+   IDEA: a night sky where each thought is a star and each tap draws the next constellation
+   PICTURE: puffy four-point star characters with pill eyes, glowing in their world's material
+   COLOUR and TYPE: pure black, one material family per world, Space Mono for every word
+   LAYOUT: current star centred, next keywords in a ring, the path as faint stars at the top */
+:root{color-scheme:dark;--ink:#f3f1fa;--muted:rgba(243,241,250,.5)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "Space Mono",ui-monospace,Menlo,monospace;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#sky{position:fixed;inset:0;cursor:crosshair}
+#dust{position:absolute;inset:0;width:100%;height:100%}
+#glow{position:absolute;width:80vmin;height:80vmin;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.22;filter:blur(60px);transition:background .8s,left .6s,top .6s}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lines line{transition:opacity .5s}
+#stars{position:absolute;inset:0}
+.star{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;outline:none;-webkit-tap-highlight-color:transparent}
+.star svg{display:block;overflow:visible;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.star:hover svg{transform:scale(1.1) rotate(-6deg)}
+.star .l{white-space:nowrap;font-size:var(--fs);color:rgba(243,241,250,.88);text-shadow:0 1px 10px #000,0 0 2px #000}
+.star.c{cursor:default}
+.star.c .l{font-weight:700;color:#fff;font-size:var(--fc)}
+.star.c:hover svg{transform:none}
+.star.p .l{font-size:11px;color:var(--muted)}
+.star.n svg{opacity:.55}.star.n .l{color:rgba(243,241,250,.6)}
+.ring{opacity:0;transition:opacity .2s}
+.star:focus-visible .ring{opacity:.9}
+.in{animation:pop .6s cubic-bezier(.2,.9,.3,1.25) backwards;animation-delay:var(--d,0ms)}
+@keyframes pop{from{transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px))) scale(.15);opacity:0}}
+.fade{animation:fade .6s ease backwards}
+@keyframes fade{from{opacity:0}}
+.wiggle svg{animation:wig .5s ease}
+@keyframes wig{25%{transform:rotate(-12deg) scale(1.06)}60%{transform:rotate(8deg)}}
+.mark{position:fixed;top:max(14px,env(safe-area-inset-top));font-size:12px;color:var(--muted);pointer-events:none;letter-spacing:.02em}
+#brand{left:18px}#world{right:18px}
+#hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;font-size:11px;color:rgba(243,241,250,.38);pointer-events:none;padding:0 16px}
+.shoot{position:absolute;left:-150px;top:-1.5px;width:150px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15) 40%,#fff);transform-origin:150px 1.5px;pointer-events:none;box-shadow:0 0 12px rgba(255,255,255,.6)}
+.shoot::after{content:"";position:absolute;right:-4px;top:-3px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 14px 4px rgba(255,255,255,.7)}
+@media(prefers-reduced-motion:reduce){.in,.fade,.wiggle svg{animation:none}.star svg,#glow{transition:none}}
+</style>
+</head>
+<body>
+<div id="sky" aria-label="Night sky of keywords">
+  <canvas id="dust"></canvas>
+  <div id="glow"></div>
+  <svg id="lines"></svg>
+  <div id="stars"></div>
+</div>
+<div class="mark" id="brand">asterism</div>
+<div class="mark" id="world"></div>
+<div id="hint"></div>
+
+<script>
+{
+const SRC=`Space
+ Black holes
+  Event horizon
+  Sagittarius A*
+  Hawking radiation
+  Spaghettification
+  First black hole photo
+ Mars
+  Olympus Mons
+  Curiosity rover
+  Mangalyaan
+  Valles Marineris
+  Blue Martian sunsets
+ Voyager
+  Golden record
+   Kesarbai Kerkar
+   Chuck Berry
+   Whale songs
+   Hydrogen atom
+   Sounds of Earth
+  Pale blue dot
+  Interstellar
+  Carl Sagan
+  Grand tour
+ Moon landing
+  Apollo 11
+  Saturn V
+  Chandrayaan-3
+  Moon dust
+  Far side
+ Exoplanets
+  James Webb
+  Trappist-1
+  Goldilocks zone
+  Hot Jupiters
+ Saturn's rings
+  Cassini
+  Enceladus geysers
+  Titan
+  Ring rain
+Oceans
+ Octopus
+  Nine brains
+  Camouflage
+  Escape artists
+  Inky
+  Cuttlefish
+ Mariana Trench
+  Challenger Deep
+  Anglerfish
+  Snailfish
+  Deepest dives
+ Shipwrecks
+  Titanic
+  Vasa
+  Antikythera wreck
+  Sunken Dwarka
+ Bioluminescence
+  Glowing beaches
+  Vampire squid
+  Firefly squid
+  Comb jellies
+ Giant squid
+  Kraken myth
+  Sperm whales
+  Colossal squid
+  First footage
+Machines
+ Trains
+  Konkan Railway
+  Darjeeling toy train
+  Bullet trains
+  Steam engines
+  Pamban Bridge
+ Clocks
+  Atomic clocks
+  Big Ben
+  Antikythera mechanism
+  Jantar Mantar
+ Factories
+  Pencils
+  Glass bottles
+  Crayons
+  Potato chips
+  Bicycles
+ Robots
+  Walking robots
+  Mars rovers
+  Robot arms
+  Automata
+ Flight
+  Wright brothers
+  Concorde
+  Jet engines
+  Paper planes
+  Hot air balloons
+Food
+ Biryani
+  Hyderabadi
+  Lucknowi
+  Kolkata potato
+  Dum cooking
+  Saffron
+ Chai
+  Assam tea
+  Darjeeling tea
+  Tea auctions
+  Cutting chai
+  Masala
+ Dabbawalas
+  Lid code
+  Mumbai locals
+  Tiffin boxes
+  Lunch maths
+ Spice routes
+  Black pepper
+  Calicut
+  Vasco da Gama
+  Nutmeg wars
+  Cardamom hills
+ Street food
+  Pani puri
+  Vada pav
+  Momos
+  Kathi rolls
+  Jalebi
+Lost cities
+ Dholavira
+  Harappan signboard
+  Water reservoirs
+  Indus script
+  Rann of Kutch
+ Pompeii
+  Vesuvius
+  Plaster casts
+  Herculaneum scrolls
+  Roman graffiti
+ Atlantis
+  Plato
+  Santorini
+  Doggerland
+  Sunken myths
+ Hampi
+  Vijayanagara
+  Stone chariot
+  Musical pillars
+  Boulder hills
+ Machu Picchu
+  Inca roads
+  Hiram Bingham
+  Llamas
+  Stone walls
+Music
+ Ragas
+  Raag Malhar
+  Raag Bhairavi
+  Raag Yaman
+  Morning ragas
+ Instruments
+  Sitar
+  Tabla
+  Theremin
+  Pipe organs
+  Veena
+ Film songs
+  R.D. Burman
+  A.R. Rahman
+  Playback singers
+  Sampling
+ Sound
+  Perfect pitch
+  Earworms
+  Silence
+  Sad chords
+ Live
+  Woodstock
+  Qawwali nights
+  Busking
+  Desk concerts
+Animals
+ Crows
+  Crow funerals
+  Tool use
+  Face memory
+  Ravens
+ Elephants
+  Elephant memory
+  Infrasound
+  Kaziranga
+  Matriarchs
+ Bees
+  Waggle dance
+  Honey
+  Queen bee
+  Hornets
+ Migrations
+  Arctic tern
+  Amur falcons
+  Wildebeest
+  Monarch butterflies
+ Tigers
+  Sundarbans
+  Project Tiger
+  Stripes
+  White tigers
+Mysteries
+ Dyatlov Pass
+  Nine hikers
+  Avalanche theory
+  Ural mountains
+ Tunguska
+  Airburst
+  Siberian forest
+  Meteor theories
+ Roopkund
+  Skeleton lake
+  Himalayan trek
+  Ancient DNA
+ Voynich manuscript
+  Unknown script
+  Strange plants
+  Codebreakers
+ Bermuda Triangle
+  Flight 19
+  Rogue waves
+  Myth vs data
+ Nazca lines
+  Hummingbird
+  Desert drawings
+  Seen from above`;
+
+const FAM=[
+ {name:'space',k:'gloss',c:[['#cfe8ff','#2f6dff'],['#e7d6ff','#7a48ff'],['#d2fbff','#1fa3d6'],['#ffd0c6','#e2483a'],['#fff2bf','#f2a51a'],['#ffffff','#a9b3cc']]},
+ {name:'oceans',k:'gloss',c:[['#c4fff4','#0fb3a3'],['#b6f2ff','#1b8bd6'],['#d8fff1','#25c48f'],['#aedcff','#2c4fd8'],['#cdfffb','#06bfd0']]},
+ {name:'machines',k:'scan',c:[['#e2ffbd','#45c21a'],['#cfffdd','#16b358'],['#f4ffb0','#93c80e'],['#c1fff2','#12b294']]},
+ {name:'food',k:'gloss',c:[['#ffeaa6','#ff7a12'],['#fff4b8','#ffb300'],['#ffbcae','#ff3b2f'],['#ffc6e0','#ff3f8e'],['#ffdcb8','#e2702a']]},
+ {name:'lost cities',k:'gloss',c:[['#fff1c8','#b88a2a'],['#f6e6c6','#a8743a'],['#eef0f5','#8d95a8'],['#ffe5b0','#c9922a']]},
+ {name:'music',k:'rim',c:['#ff6be0','#b26bff','#5fe3ff','#ff8ab0','#8c7bff']},
+ {name:'animals',k:'clay',c:[['#ffffff','#b9b6c4'],['#fff7ec','#d3bb9f'],['#f5f2f9','#a29db5'],['#ffece4','#d6a391']]},
+ {name:'mysteries',k:'rim',c:['#ffc23d','#ffab45','#c98bff','#ffe07a','#ff9a3d']}
+];
+
+// parse the keyword tree (one space per level)
+const root={n:'sky',k:[],d:0,w:-1,p:null,i:0};
+const stack=[root],all=[];
+for(const line of SRC.split('\n')){if(!line.trim())continue;const d=line.match(/^ */)[0].length+1;stack.length=d;const par=stack[d-1];
+ const node={n:line.trim(),k:[],d,p:par,i:par.k.length,w:d===1?par.k.length:par.w};par.k.push(node);all.push(node);stack.push(node)}
+
+const $=id=>document.getElementById(id);
+const sky=$('sky'),starsEl=$('stars'),linesEl=$('lines'),glowEl=$('glow'),hint=$('hint'),worldEl=$('world'),dust=$('dust');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P='M50 6C60 32 68 40 94 50C68 60 60 68 50 94C40 68 32 60 6 50C32 40 40 32 50 6Z';
+const shade=(h,f=.7)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
+const vi=n=>{const f=FAM[n.w];return n.d===1?0:(n.i+n.d)%f.c.length};
+const colourOf=n=>{if(n===root)return '#8fa3ff';const f=FAM[n.w],v=f.c[vi(n)];return f.k==='rim'?v:v[1]};
+let uid=0;
+
+function starSVG(n,s){
+ const f=FAM[n.w],v=f.c[vi(n)],id='g'+(uid++);let body,glow,eye='#fff',eyeLine='rgba(20,10,40,.45)';
+ if(f.k==='rim'){glow=v;body=`<path d="${P}" fill="#0d0b22" stroke="${v}" stroke-width="7" stroke-linejoin="round"/><path d="${P}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.4" stroke-linejoin="round" transform="translate(50 50) scale(.84) translate(-50 -50)"/>`;eyeLine='none'}
+ else{const [a,b]=v;glow=b;
+  body=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${shade(b)}"/></linearGradient>${f.k==='scan'?`<pattern id="${id}p" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.5" fill="rgba(0,50,10,.3)"/></pattern>`:''}</defs><path d="${P}" fill="url(#${id})" stroke="url(#${id})" stroke-width="14" stroke-linejoin="round"/>${f.k==='scan'?`<path d="${P}" fill="url(#${id}p)" stroke="url(#${id}p)" stroke-width="14" stroke-linejoin="round"/>`:''}<ellipse cx="35" cy="30" rx="13" ry="6.5" fill="#fff" opacity="${f.k==='clay'?.7:.5}" transform="rotate(-38 35 30)"/>`;
+  if(f.k==='clay'){eye='#2b2838';eyeLine='none';glow='#cfcbe0'}}
+ const g1=Math.max(3,s*.09),g2=Math.max(6,s*.26);
+ return `<svg width="${s}" height="${s}" viewBox="-8 -8 116 116" style="filter:drop-shadow(0 0 ${g1}px ${glow}) drop-shadow(0 0 ${g2}px ${glow}77)" aria-hidden="true"><g transform="rotate(-8 50 50)">${body}<rect x="38.5" y="41" width="8" height="16" rx="4" fill="${eye}" stroke="${eyeLine}" stroke-width="1.2"/><rect x="53.5" y="41" width="8" height="16" rx="4" fill="${eye}" stroke="${eyeLine}" stroke-width="1.2"/></g><circle class="ring" cx="50" cy="50" r="64" fill="none" stroke="#fff" stroke-width="${Math.max(1.6,220/s)}"/></svg>`;
+}
+const sparkle=s=>`<svg width="${s}" height="${s}" viewBox="-4 -4 28 28" style="filter:drop-shadow(0 0 4px #fff)" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10C13 11 11 13 10 20C9 13 7 11 0 10C7 9 9 7 10 0Z" fill="#fff" opacity=".85"/><circle class="ring" cx="10" cy="10" r="15" fill="none" stroke="#fff" stroke-width="1.5"/></svg>`;
+
+// seeded random for decorative dust around faint stars
+const seed=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>((h=Math.imul(h^h>>>15,2246822507)^Math.imul(h^h>>>13,3266489909))>>>0)/4294967296};
+
+function drawDust(){const W=innerWidth,H=innerHeight,dpr=devicePixelRatio||1;dust.width=W*dpr;dust.height=H*dpr;const c=dust.getContext('2d');c.scale(dpr,dpr);const r=seed('sky');const n=Math.round(W*H/2600);
+ for(let i=0;i<n;i++){c.globalAlpha=.08+r()*.35;c.fillStyle='#fff';const z=r()<.08?1.6:.9;c.beginPath();c.arc(r()*W,r()*H,z,0,7);c.fill()}}
+
+let cur=root,shooting=false;
+try{const saved=localStorage.getItem('asterism.at');if(saved){const hit=all.find(n=>pathName(n)===saved);if(hit)cur=hit}}catch(e){}
+function pathName(n){const a=[];for(let q=n;q&&q!==root;q=q.p)a.unshift(q.n);return a.join('/')}
+
+function layout(){
+ const W=innerWidth,H=innerHeight,m=Math.min(W,H),big=m>620;
+ const fs=big?17:14,fc=big?24:18;
+ const items=[],lines=[];
+ const fit=(x,label,size,f)=>{const half=Math.max(size/2,label.length*f*.31)+14;return Math.max(half,Math.min(W-half,x))};
+ if(cur===root){
+  const cx=W/2,cy=H*.53,rx=Math.min(W*.34,420),ry=Math.min(H*.31,320),s=Math.round(Math.min(Math.max(m*.15,52),96));
+  root.k.forEach((n,i)=>{const a=(-90+45*i)*Math.PI/180;items.push({n,role:'k',x:fit(cx+rx*Math.cos(a),n.n,s,fs),y:cy+ry*Math.sin(a),s,dx:cx-(cx+rx*Math.cos(a)),dy:cy-(cy+ry*Math.sin(a))})});
+  items.forEach((it,i)=>lines.push([it,items[(i+1)%items.length],'ring']));
+  return {items,lines,fs,fc,cx,cy};
+ }
+ const anc=[];for(let q=cur.p;q;q=q.p)anc.unshift(q);
+ const topH=Math.min(H*.25,big?230:200),ps=big?24:18;
+ const path=anc.map((n,i)=>{const k=anc.length;const x=k===1?W*.22:W*(.13+.74*i/(k-1));const y=46+(topH-70)*(i%2?.78:.22);return {n,role:'p',x,y,s:ps}});
+ const cx=W/2,cy=topH+(H-topH)*.46;
+ const S=Math.round(Math.min(Math.max(m*.25,92),170)),s=Math.round(Math.min(Math.max(m*.14,54),92));
+ const kids=cur.k.length?cur.k:(cur.p?cur.p.k.filter(n=>n!==cur):[]),role=cur.k.length?'k':'n';
+ const R=Math.max(S*.5+s*.5+34,Math.min(W*.35,(H-topH)*.33,320));
+ const ry=Math.min(R,(H-topH)*.34);
+ const centre={n:cur,role:'c',x:cx,y:cy,s:S};
+ const k=kids.length;
+ const ring=kids.map((n,i)=>{const a=(-90+360*(i+.5)/k)*Math.PI/180;const x=cx+R*Math.cos(a),y=cy+ry*Math.sin(a);const sz=role==='n'?Math.round(s*.82):s;return {n,role,x:fit(x,n.n,sz,fs),y,s:sz,dx:cx-x,dy:cy-y}});
+ path.forEach((p,i)=>{if(i)lines.push([path[i-1],p,'path'])});
+ if(path.length)lines.push([path[path.length-1],centre,'path']);
+ ring.forEach(r=>lines.push([centre,r,role==='k'?'kid':'near']));
+ return {items:[...path,centre,...ring],lines,fs,fc,cx,cy,path};
+}
+
+function render(anim,from){
+ const L=layout();uid=0;
+ sky.style.setProperty('--fs',L.fs+'px');sky.style.setProperty('--fc',L.fc+'px');
+ // lines and decorative dust constellations
+ let svg='';
+ const seg=(a,b,ra,rb)=>{const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;return [a.x+ux*ra,a.y+uy*ra,b.x-ux*rb,b.y-uy*rb]};
+ for(const [a,b,t] of L.lines){const ra=t==='path'?a.s*.6:a.s*.42,rb=t==='path'?b.s*.6:b.s*.42;const [x1,y1,x2,y2]=seg(a,b,ra,rb);
+  const st=t==='path'?'stroke="rgba(255,255,255,.28)" stroke-dasharray="1.5 6"':t==='ring'?'stroke="rgba(255,255,255,.14)"':t==='near'?'stroke="rgba(255,255,255,.08)" stroke-dasharray="2 6"':'stroke="rgba(255,255,255,.2)"';
+  svg+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${st} stroke-width="1.2" stroke-linecap="round"/>`}
+ for(const p of (L.path||[])){const r=seed(p.n.n);let px=p.x,py=p.y;for(let j=0;j<3;j++){const nx=p.x+(r()-.5)*90,ny=p.y+(r()-.5)*60;svg+=`<line x1="${px}" y1="${py}" x2="${nx}" y2="${ny}" stroke="rgba(255,255,255,.1)" stroke-width="1"/><circle cx="${nx}" cy="${ny}" r="${1.2+r()*1.3}" fill="#fff" opacity="${.25+r()*.35}"/>`;px=nx;py=ny}}
+ linesEl.innerHTML=svg;
+ if(anim&&!reduce){linesEl.classList.remove('fade');void linesEl.offsetWidth;linesEl.classList.add('fade')}
+ // stars
+ starsEl.innerHTML='';let ki=0;
+ for(const it of L.items){
+  const b=document.createElement('button');b.className='star '+it.role;b.style.left=it.x+'px';b.style.top=it.y+'px';
+  b.innerHTML=(it.role==='p'?sparkle(it.s):starSVG(it.n,it.s))+`<span class="l">${esc(it.n===root?'sky':it.n.n)}</span>`;
+  b.setAttribute('aria-label',it.role==='p'?`Back to ${it.n===root?'the whole sky':it.n.n}`:it.role==='c'?`${it.n.n}, current`:it.n.n);
+  if(anim&&!reduce){if(it.role==='k'||it.role==='n'){b.classList.add('in');b.style.setProperty('--dx',(it.dx||0)+'px');b.style.setProperty('--dy',(it.dy||0)+'px');b.style.setProperty('--d',(ki++*45+80)+'ms')}else if(it.role==='c')b.classList.add('in');else b.classList.add('fade')}
+  b.addEventListener('click',e=>{e.stopPropagation();if(it.role==='c'){b.classList.remove('wiggle');void b.offsetWidth;b.classList.add('wiggle');return}go(it.n,e.detail===0)});
+  starsEl.appendChild(b);
+ }
+ glowEl.style.left=L.cx+'px';glowEl.style.top=L.cy+'px';glowEl.style.background=`radial-gradient(circle,${colourOf(cur)},transparent 65%)`;
+ worldEl.textContent=cur===root?'tonight':FAM[cur.w].name;
+ const keys=matchMedia('(hover:hover)').matches&&innerWidth>900;
+ hint.textContent=cur===root?(keys?'arrows move, enter opens, r for a shooting star':'tap a star'):
+  !cur.k.length?(keys?'end of this thread, r for a shooting star, esc goes back':'end of this thread, tap the sky to jump'):
+  (keys?'arrows move, enter opens, esc goes back, r for a shooting star':'tap a faint star to go back, the sky to jump');
+ if(from==='key'){const f=starsEl.querySelector('.star.k,.star.n');f&&f.focus()}
+}
+
+function go(n,viaKey){if(shooting)return;cur=n;try{localStorage.setItem('asterism.at',pathName(n))}catch(e){}render(true,viaKey?'key':null)}
+
+function shoot(px,py){
+ if(shooting)return;
+ const pool=all.filter(n=>n.d===2&&n.w!==cur.w&&n.k.length);const t=pool[Math.floor(Math.random()*pool.length)];
+ if(reduce){go(t);return}
+ shooting=true;const W=innerWidth,H=innerHeight;
+ const x0=px??W*.5,y0=py??H*.5;const ang=Math.random()*360,rad=ang*Math.PI/180,dist=Math.hypot(W,H);
+ const x1=x0+Math.cos(rad)*dist*.6,y1=y0+Math.sin(rad)*dist*.6;
+ const el=document.createElement('div');el.className='shoot';sky.appendChild(el);
+ starsEl.style.transition='opacity .35s';starsEl.style.opacity='.15';
+ el.animate([{transform:`translate(${x0}px,${y0}px) rotate(${ang}deg) scaleX(.1)`,opacity:0},{opacity:1,offset:.25},{transform:`translate(${x1}px,${y1}px) rotate(${ang}deg) scaleX(1)`,opacity:0}],{duration:750,easing:'cubic-bezier(.4,0,.8,.6)'}).onfinish=()=>{el.remove();starsEl.style.opacity='1';shooting=false;go(t)};
+}
+
+sky.addEventListener('click',e=>{if(e.target.closest('.star'))return;shoot(e.clientX,e.clientY)});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
+ if(e.key==='r'||e.key==='R'){shoot();return}
+ const arrows=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];if(!arrows.includes(e.key))return;e.preventDefault();
+ const ring=[...starsEl.querySelectorAll('.star.k,.star.n')],path=[...starsEl.querySelectorAll('.star.p')],a=document.activeElement;
+ if(e.key==='ArrowUp'&&path.length&&!path.includes(a)){path[path.length-1].focus();return}
+ if(e.key==='ArrowDown'&&path.includes(a)){ring[0]&&ring[0].focus();return}
+ const list=path.includes(a)?path:ring;if(!list.length)return;const i=list.indexOf(a);
+ const step=(e.key==='ArrowLeft'||e.key==='ArrowUp')?-1:1;list[(i<0?0:i+step+list.length)%list.length].focus();
+});
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{drawDust();render(false)},120)});
+drawDust();render(true);
+}
+</script>
+</body>
+</html>
