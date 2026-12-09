@@ -12,14 +12,20 @@
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "Space Mono",ui-monospace,Menlo,monospace;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
 #gl.drag{cursor:grabbing}
+#gl.over{cursor:pointer}
 #ui{position:fixed;inset:0;pointer-events:none}
 .node{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;outline:none;border-radius:50%;opacity:0;transition:opacity .5s}
 .node.on{opacity:1}
-.node .l{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:var(--fs);color:rgba(243,241,250,.9);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:3px;cursor:inherit}
+.node .l{position:absolute;left:50%;top:50%;transform:translate(var(--ox,-50%),var(--oy,0px));transition:transform .35s ease;white-space:nowrap;font-size:var(--fs);color:rgba(243,241,250,.9);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:3px;cursor:inherit}
 .node.c{cursor:default}
 .node.c .l{font-weight:700;color:#fff;font-size:var(--fc)}
-.node.n .l{color:rgba(243,241,250,.62)}
+.node.x .l{color:#c9d4ff}
+.node.x .l::before{content:"~ ";color:rgba(201,212,255,.55)}
+.node .a{display:none;position:absolute;left:50%;top:50%;width:0;height:0;font-size:16px;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.6)}
+.node .a i{position:absolute;left:-7px;top:-11px;font-style:normal;transform:rotate(var(--ang,0deg))}
+.node.edge .a{display:block}
 .node:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.35)}
+#tip{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;color:rgba(243,241,250,.85);text-shadow:0 1px 8px #000,0 0 2px #000;white-space:nowrap;opacity:0;transition:opacity .15s}
 .mark{position:fixed;top:max(14px,env(safe-area-inset-top));font-size:12px;color:var(--muted);pointer-events:none}
 #brand{left:18px}#world{right:18px}
 #path{position:fixed;top:max(36px,calc(env(safe-area-inset-top) + 22px));left:0;right:0;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 4px;padding:0 18px;pointer-events:none}
@@ -27,17 +33,18 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 #path button:hover,#path button:focus-visible{color:#fff}
 #path i{font-style:normal;color:rgba(255,255,255,.22);font-size:11px}
 #hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;font-size:11px;color:rgba(243,241,250,.38);pointer-events:none;padding:0 16px}
-#fail{position:fixed;inset:0;display:none;place-items:center;color:var(--muted);font-size:12px;text-align:center;padding:24px}
+#fail{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;padding:24px}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <div id="ui"></div>
+<div id="tip"></div>
 <div class="mark" id="brand">hop</div>
 <div class="mark" id="world"></div>
-<nav id="path" aria-label="Path so far"></nav>
+<nav id="path" aria-label="Your trail"></nav>
 <div id="hint"></div>
-<div id="fail" style="display:grid">loading the sky<br>(needs WebGL and a connection to cdn.jsdelivr.net)</div>
+<div id="fail">loading the sky<br>(needs WebGL and a connection to cdn.jsdelivr.net)</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -284,30 +291,54 @@ const FAM=[
  {name:'mysteries',k:'rim',c:['#ffc23d','#ffab45','#c98bff','#ffe07a','#ff9a3d']}
 ];
 
-// ---------- keyword tree (one space per level) ----------
-const root={n:'sky',k:[],d:0,w:-1,p:null,i:0};
+// Bridges between worlds: related ideas that live in different branches.
+const LINKS=[
+ ['Whale songs','Sperm whales'],['Whale songs','Sound'],['Sampling','Sounds of Earth'],['Kesarbai Kerkar','Ragas'],['Chuck Berry','Live'],
+ ['Hydrogen atom','Atomic clocks'],['Carl Sagan','Hawking radiation'],['Pale blue dot','Seen from above'],['Pale blue dot','James Webb'],
+ ['Mangalyaan','Chandrayaan-3'],['Curiosity rover','Mars rovers'],['Mars','Mars rovers'],['Jantar Mantar','Space'],['Meteor theories','Space'],
+ ['Saturn V','Concorde'],['Enceladus geysers','Bioluminescence'],['Titan','Mariana Trench'],['Silence','Black holes'],
+ ['Antikythera mechanism','Antikythera wreck'],['Antikythera mechanism','Automata'],['Pipe organs','Clocks'],['Theremin','Robots'],['Tool use','Robot arms'],
+ ['Sunken Dwarka','Atlantis'],['Sunken Dwarka','Dholavira'],['Ancient DNA','Dholavira'],['Indus script','Unknown script'],['Herculaneum scrolls','Voynich manuscript'],
+ ['Kraken myth','Sunken myths'],['Titanic','Bermuda Triangle'],['Rogue waves','Shipwrecks'],['Vasco da Gama','Shipwrecks'],['Inca roads','Nazca lines'],
+ ['Musical pillars','Instruments'],['Qawwali nights','Raag Yaman'],['A.R. Rahman','Raag Bhairavi'],['Earworms','Film songs'],['Infrasound','Sound'],
+ ['Darjeeling toy train','Darjeeling tea'],['Mumbai locals','Konkan Railway'],['Cardamom hills','Chai'],['Masala','Spice routes'],['Saffron','Spice routes'],
+ ['Amur falcons','Flight'],['Monarch butterflies','Flight'],['Hummingbird','Migrations'],['Camouflage','Tigers'],['Firefly squid','Giant squid'],
+ ['Elephant memory','Face memory'],['Crow funerals','Elephants'],['Project Tiger','Kaziranga'],['Llamas','Animals'],['Hot air balloons','Paper planes'],['Bees','Food']
+];
+
+// ---------- graph ----------
+const root={n:'sky',k:[],d:0,w:-1,p:null,i:0,adj:new Set(),x:new Set()};
 const all=[];
 {const stack=[root];
  for(const line of SRC.split('\n')){if(!line.trim())continue;const d=line.match(/^ */)[0].length+1;stack.length=d;const par=stack[d-1];
-  const node={n:line.trim(),k:[],d,p:par,i:par.k.length,w:d===1?par.k.length:par.w};par.k.push(node);all.push(node);stack.push(node)}}
+  const node={n:line.trim(),k:[],d,p:par,i:par.k.length,w:d===1?par.k.length:par.w,adj:new Set(),x:new Set()};par.k.push(node);all.push(node);stack.push(node)}}
+const byName=new Map();for(const n of all)if(!byName.has(n.n))byName.set(n.n,n);
+const edges=[];
+const link=(a,b,cross)=>{if(a===b||a.adj.has(b))return;a.adj.add(b);b.adj.add(a);if(cross){a.x.add(b);b.x.add(a)}edges.push([a,b,cross])};
+for(const n of all)if(n.p!==root)link(n.p,n,false);
+for(const [a,b] of LINKS){const A=byName.get(a),B=byName.get(b);if(A&&B)link(A,B,true);else console.warn('hop: missing link',a,b)}
 
 const seed=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>((h=Math.imul(h^h>>>15,2246822507)^Math.imul(h^h>>>13,3266489909))>>>0)/4294967296};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const UP=V(0,1,0);
-const spread=d=>95*Math.pow(.62,d-1);   // how far a node's keywords sit from it
-const size=d=>24*Math.pow(.7,d-1);      // star size in world units
+const size=d=>22*Math.pow(.78,d-1);
 
-// ---------- place every star in 3D ----------
-root.pos=V(0,0,0);
-root.k.forEach((n,i)=>{const r=seed(n.n),a=i/root.k.length*Math.PI*2;n.pos=V(Math.cos(a)*140,(r()-.5)*60,Math.sin(a)*140);n.dir=V(Math.cos(a),0,Math.sin(a))});
-const basis=dir=>{const u=new THREE.Vector3().crossVectors(dir,UP);if(u.lengthSq()<1e-4)u.set(1,0,0);u.normalize();const v=new THREE.Vector3().crossVectors(u,dir).normalize();return [u,v]};
-(function place(n){
- if(n!==root&&n.k.length){const D=spread(n.d),[u,v]=basis(n.dir),r=seed(n.n+'#'),off=r()*Math.PI*2,k=n.k.length;
-  n.k.forEach((c,i)=>{const a=off+i/k*Math.PI*2+(r()-.5)*.35,rad=D*(.72+r()*.12);
-   c.pos=n.pos.clone().addScaledVector(n.dir,D*(.62+r()*.2)).addScaledVector(u,Math.cos(a)*rad).addScaledVector(v,Math.sin(a)*rad);
-   c.dir=c.pos.clone().sub(n.pos).normalize().lerp(n.dir,.45).normalize()})}
- n.k.forEach(place);
-})(root);
+// ---------- layout: start as a tree, then let springs pull related ideas together ----------
+{const basis=dir=>{const u=new THREE.Vector3().crossVectors(dir,UP);if(u.lengthSq()<1e-4)u.set(1,0,0);u.normalize();return [u,new THREE.Vector3().crossVectors(u,dir).normalize()]};
+ root.k.forEach((n,i)=>{const r=seed(n.n),a=i/root.k.length*Math.PI*2;n.pos=V(Math.cos(a)*150,(r()-.5)*70,Math.sin(a)*150);n.dir=V(Math.cos(a),0,Math.sin(a))});
+ (function place(n){if(n!==root&&n.k.length){const D=90*Math.pow(.62,n.d-1),[u,v]=basis(n.dir),r=seed(n.n+'#'),off=r()*Math.PI*2,k=n.k.length;
+   n.k.forEach((c,i)=>{const a=off+i/k*Math.PI*2,rad=D*.75;c.pos=n.pos.clone().addScaledVector(n.dir,D*.7).addScaledVector(u,Math.cos(a)*rad).addScaledVector(v,Math.sin(a)*rad);c.dir=c.pos.clone().sub(n.pos).normalize().lerp(n.dir,.45).normalize()})}
+  n.k.forEach(place)})(root);
+ const N=all.length,P=all.map(n=>n.pos),F=all.map(()=>new THREE.Vector3()),idx=new Map(all.map((n,i)=>[n,i]));
+ const rest=(a,b,cross)=>cross?(a.d===1&&b.d===1?150:95):66*Math.pow(.9,Math.max(a.d,b.d)-2);
+ const tmpv=new THREE.Vector3();
+ for(let it=0;it<260;it++){const cool=1-it/260;F.forEach(f=>f.set(0,0,0));
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){tmpv.subVectors(P[i],P[j]);let d2=tmpv.lengthSq();if(d2>90000)continue;d2=Math.max(d2,4);const f=2200/d2;tmpv.multiplyScalar(f/Math.sqrt(d2));F[i].add(tmpv);F[j].sub(tmpv)}
+  for(const [a,b,cross] of edges){const i=idx.get(a),j=idx.get(b);tmpv.subVectors(P[j],P[i]);const d=tmpv.length()||1,f=(d-rest(a,b,cross))*(cross?.035:.08);tmpv.multiplyScalar(f/d);F[i].add(tmpv);F[j].sub(tmpv)}
+  for(let i=0;i<N;i++){F[i].addScaledVector(P[i],-.004);const m=F[i].length(),cap=6*cool+.5;if(m>cap)F[i].multiplyScalar(cap/m);P[i].add(F[i])}}
+ const c=new THREE.Vector3();P.forEach(p=>c.add(p));c.divideScalar(N);P.forEach(p=>p.sub(c));
+ root.pos=V(0,0,0);
+}
 
 // ---------- star character textures ----------
 const P2=new Path2D('M50 6C60 32 68 40 94 50C68 60 60 68 50 94C40 68 32 60 6 50C32 40 40 32 50 6Z');
@@ -330,7 +361,6 @@ function starTex(n){
  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return texCache[key]=t;
 }
 const softTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(cv);return t})();
-
 // ---------- scene ----------
 const canvas=document.getElementById('gl');
 let renderer;
@@ -339,154 +369,219 @@ document.getElementById('fail').style.display='none';
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 const scene=new THREE.Scene();scene.background=new THREE.Color('#000');
 const BASE_FOV=55;
-const camera=new THREE.PerspectiveCamera(BASE_FOV,1,.5,6000);
+const camera=new THREE.PerspectiveCamera(BASE_FOV,1,.5,8000);
 
 function starfield(count,rMin,rMax,sz,op,s){const r=seed(s),p=new Float32Array(count*3);
  for(let i=0;i<count;i++){const u=r()*2-1,t=r()*Math.PI*2,q=Math.sqrt(1-u*u),R=rMin+r()*(rMax-rMin);p[i*3]=q*Math.cos(t)*R;p[i*3+1]=u*R;p[i*3+2]=q*Math.sin(t)*R}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:'#fff',size:sz,sizeAttenuation:false,transparent:true,opacity:op,depthWrite:false})))}
-starfield(4200,1400,3000,1.4,.75,'far');
-starfield(1600,350,1300,1.1,.5,'mid');
+starfield(4200,1800,3600,1.4,.75,'far');
+starfield(1600,500,1700,1.1,.5,'mid');
 
-// coloured haze around each world
-root.k.forEach(w=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(w),transparent:true,opacity:.09,blending:THREE.AdditiveBlending,depthWrite:false}));
- s.position.copy(w.pos).addScaledVector(w.dir,90);s.scale.setScalar(340);scene.add(s)});
+// coloured haze around each world's cluster
+root.k.forEach(w=>{const c=new THREE.Vector3(),list=all.filter(n=>n.w===w.w);list.forEach(n=>c.add(n.pos));c.divideScalar(list.length);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(w),transparent:true,opacity:.1,blending:THREE.AdditiveBlending,depthWrite:false}));s.position.copy(c);s.scale.setScalar(300);scene.add(s)});
 
-// faint web of every connection
-{const pts=[];for(const n of all)if(n.p!==root)pts.push(n.p.pos,n.pos);
- scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:.05,depthWrite:false})))}
+// every connection, always visible: the web you travel through
+const webTree=[],webCross=[];for(const [a,b,cross] of edges)(cross?webCross:webTree).push(a.pos,b.pos);
+scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(webTree),new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:.07,depthWrite:false})));
+{const l=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(webCross),new THREE.LineDashedMaterial({color:'#9fb4ff',transparent:true,opacity:.14,dashSize:3,gapSize:5,depthWrite:false}));l.computeLineDistances();scene.add(l)}
 
-// one sprite per keyword
-for(const n of all){const m=new THREE.SpriteMaterial({map:starTex(n),transparent:true,depthWrite:false,opacity:0});
- const s=new THREE.Sprite(m);s.position.copy(n.pos);n.base=size(n.d)*1.6;s.scale.setScalar(n.base);scene.add(s);n.sprite=s;n.op=0;n.sc=n.base;n.bump=0}
+for(const n of all){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:starTex(n),transparent:true,depthWrite:false,opacity:0}));
+ s.position.copy(n.pos);n.base=size(n.d)*1.6;s.scale.setScalar(n.base);scene.add(s);n.sprite=s;n.op=0;n.sc=n.base;n.bump=0}
 
-// lines for the current constellation, rebuilt on each hop
 const live=new THREE.Group();scene.add(live);
 const lineMat=new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false});
-const pathMat=new THREE.LineDashedMaterial({color:'#fff',transparent:true,opacity:0,dashSize:2,gapSize:4,depthWrite:false});
+const crossMat=new THREE.LineDashedMaterial({color:'#b9c7ff',transparent:true,opacity:0,dashSize:3,gapSize:4,depthWrite:false});
 
-// ---------- views ----------
-const halfMin=()=>{const hv=camera.fov*Math.PI/360;return Math.min(hv,Math.atan(Math.tan(hv)*camera.aspect))};
-function viewOf(n){
- if(n===root){const rK=175,dist=rK/Math.tan(halfMin()*.8);return {pos:V(0,.85,1).normalize().multiplyScalar(dist),target:V(0,-8,0)}}
- if(!n.k.length)return viewOf(n.p);
- const c=new THREE.Vector3();n.k.forEach(k=>c.add(k.pos));c.divideScalar(n.k.length);
- const ax=c.clone().sub(n.pos).normalize();let rK=0;n.k.forEach(k=>{const off=k.pos.clone().sub(c);rK=Math.max(rK,off.sub(ax.clone().multiplyScalar(off.dot(ax))).length())});
- rK+=size(n.d+1)*1.4;
- const dist=rK/Math.tan(halfMin()*.8);const [,v]=basis(ax);
- return {pos:c.clone().addScaledVector(ax,-dist).addScaledVector(v,dist*.1),target:c.clone().addScaledVector(n.pos.clone().sub(c),.15)};
+// ---------- camera framing ----------
+const halfMin=()=>{const hv=BASE_FOV*Math.PI/360;return Math.min(hv,Math.atan(Math.tan(hv)*camera.aspect))};
+const graphR=Math.max(...all.map(n=>n.pos.length()));
+const neighbours=n=>n===root?root.k:[...n.adj];
+// Place the camera on side `dir` of node n, far enough that every neighbour is in view.
+function close(n){const ms=neighbours(n),ds=ms.map(m=>m.pos.distanceTo(n.pos)).sort((a,b)=>a-b),med=ds[Math.floor(ds.length/2)]||0,lim=Math.max(95,med*1.3);return ms.filter(m=>m.pos.distanceTo(n.pos)<=lim)}
+function fitFrom(n,c){
+ const u=new THREE.Vector3().crossVectors(c,UP);if(u.lengthSq()<1e-6)u.set(1,0,0);u.normalize();const w=new THREE.Vector3().crossVectors(u,c);
+ const tv=Math.tan(BASE_FOV*Math.PI/360),th=tv*camera.aspect,mx=.8,lab=innerHeight>0?28/(innerHeight/2)*tv:0;
+ let D=60;const offs=[];
+ for(const m of close(n)){const o=m.pos.clone().sub(n.pos),along=o.dot(c),x=Math.abs(o.dot(u))+size(m.d)*1.1,y=Math.abs(o.dot(w))+size(m.d)*1.1;
+  D=Math.max(D,along+40,along+x/(th*mx),along+y/(tv*mx-lab));offs.push(o)}
+ D=Math.min(D,700);
+ const pts=offs.map(o=>{const z=Math.max(1,D-o.dot(c));return [o.dot(u)/z/th*innerWidth/2,o.dot(w)/z/tv*innerHeight/2]});
+ return {D,pts};
+}
+function frame(n,dir){
+ if(n===root){const dist=graphR*.62/Math.sin(halfMin()*.92);return {pos:dir.clone().multiplyScalar(dist),target:V(0,0,0),dir}}
+ const {D}=fitFrom(n,dir);
+ return {pos:n.pos.clone().addScaledVector(dir,D),target:n.pos.clone(),dir};
 }
 
-// ---------- ui ----------
-const ui=document.getElementById('ui'),pathEl=document.getElementById('path'),hint=document.getElementById('hint'),worldEl=document.getElementById('world');
+// Try many viewing angles; keep the one where this star's neighbours sit furthest apart on screen.
+const SPH=(()=>{const out=[],N=120,g=Math.PI*(3-Math.sqrt(5));for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y);out.push(V(Math.cos(g*i)*r,y,Math.sin(g*i)*r))}return out})();
+function bestDir(n,hint){
+ let best=hint,bs=-1e9;
+ for(const c of [hint,...SPH]){if(Math.abs(c.y)>.8)continue;
+  const {pts}=fitFrom(n,c);pts.push([0,0]);
+  // closest pair on screen in pixels, with room for a label under each star
+  let md=1e9;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const dx=Math.abs(pts[i][0]-pts[j][0]),dy=Math.abs(pts[i][1]-pts[j][1]);md=Math.min(md,Math.max(dx/1.8,dy))}
+  const sc=md+40*c.dot(hint);if(sc>bs){bs=sc;best=c}}
+ return best.clone();
+}
+
+// ---------- state ----------
+const ui=document.getElementById('ui'),pathEl=document.getElementById('path'),hint=document.getElementById('hint'),worldEl=document.getElementById('world'),tip=document.getElementById('tip');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pathName=n=>{const a=[];for(let q=n;q&&q!==root;q=q.p)a.unshift(q.n);return a.join('/')};
-let cur=root,shown=[],fl=null,view=null,yaw=0,pitch=0;
+let cur=root,trail=[],shown=[],fl=null,view=null,yaw=0,pitch=0,R=new Map();
 const target=new THREE.Vector3();
 
-function roles(){
- const r=new Map();for(let q=cur.p;q;q=q.p)if(q!==root)r.set(q,'p');
- if(cur!==root)r.set(cur,'c');
- const ring=cur.k.length?cur.k:cur.p.k.filter(n=>n!==cur);for(const n of ring)r.set(n,cur.k.length?'k':'n');
- return r;
-}
-let R=new Map();
 function rebuild(viaKey){
- R=roles();
- // dom
+ R=new Map();if(cur!==root)R.set(cur,'c');
+ for(const m of neighbours(cur))R.set(m,cur.x.has(m)?'x':'k');
  ui.innerHTML='';shown=[];
- for(const [n,role] of R){if(role==='p')continue;
-  const b=document.createElement('button');b.className='node '+role;b.innerHTML='<span class="l"></span>';b.querySelector('.l').textContent=n.n;
-  b.setAttribute('aria-label',role==='c'?n.n+', you are here':n.n);
-  b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;return}go(n,e.detail===0)});
+ for(const [n,role] of R){
+  const b=document.createElement('button');b.className='node '+role;b.innerHTML='<span class="a"><i>\u2192</i></span><span class="l"></span>';b.querySelector('.l').textContent=n.n;
+  b.setAttribute('aria-label',role==='c'?n.n+', you are here':role==='x'?n.n+', linked from another world':n.n);
+  b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;return}go(n,{viaKey:e.detail===0})});
   b.addEventListener('pointerdown',e=>e.stopPropagation());
-  ui.appendChild(b);shown.push({n,b,role});}
+  ui.appendChild(b);shown.push({n,b,l:b.querySelector('.l')});}
  requestAnimationFrame(()=>shown.forEach(s=>s.b.classList.add('on')));
- // breadcrumb path
- pathEl.innerHTML='';const anc=[];for(let q=cur.p;q;q=q.p)anc.unshift(q);
- anc.forEach((q,i)=>{if(i)pathEl.insertAdjacentHTML('beforeend','<i>/</i>');const b=document.createElement('button');b.textContent=q===root?'sky':q.n;b.setAttribute('aria-label','Back to '+(q===root?'the whole sky':q.n));b.onclick=e=>{e.stopPropagation();go(q,e.detail===0)};pathEl.appendChild(b)});
- // live lines
+ // trail of where you have been
+ pathEl.innerHTML='';const tr=trail.slice(-4);
+ if(trail.length>4)pathEl.insertAdjacentHTML('beforeend','<i>...</i>');
+ tr.forEach((q,i)=>{if(i||trail.length>4)pathEl.insertAdjacentHTML('beforeend','<i>/</i>');const b=document.createElement('button');b.textContent=q===root?'sky':q.n;b.setAttribute('aria-label','Fly back to '+(q===root?'the whole sky':q.n));
+  b.onclick=e=>{e.stopPropagation();back(trail.length-tr.length+i,e.detail===0)};pathEl.appendChild(b)});
+ // bright lines from here to every neighbour
  live.children.forEach(c=>c.geometry.dispose());live.clear();
- const ring=[...R].filter(([,r])=>r==='k').map(([n])=>n);
- if(cur!==root)for(const k of ring)live.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([cur.pos,k.pos]),lineMat));
- else{const w=root.k;for(let i=0;i<w.length;i++)live.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([w[i].pos,w[(i+1)%w.length].pos]),lineMat))}
- const chain=[];for(let q=cur;q&&q!==root;q=q.p)chain.push(q.pos);
- if(chain.length>1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(chain),pathMat);l.computeLineDistances();live.add(l)}
- lineMat.opacity=0;pathMat.opacity=0;
+ if(cur!==root)for(const [m,role] of R){if(role==='c')continue;const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([cur.pos,m.pos]),role==='x'?crossMat:lineMat);if(role==='x')l.computeLineDistances();live.add(l)}
+ lineMat.opacity=0;crossMat.opacity=0;
  worldEl.textContent=cur===root?'tonight':FAM[cur.w].name;
  const keys=matchMedia('(hover:hover)').matches&&innerWidth>900;
- hint.textContent=cur===root?(keys?'click a star to fly there, drag to look around, r to jump':'tap a star to fly there, drag to look around'):
-  !cur.k.length?(keys?'end of this thread, esc goes back, r to jump':'end of this thread, tap the sky to jump'):
-  (keys?'arrows pick, enter flies, esc goes back, r to jump':'tap a star to fly, tap the sky to jump');
- if(viaKey){const f=ui.querySelector('.node.k,.node.n');f&&f.focus({preventScroll:true})}
+ hint.textContent=cur===root?(keys?'click any star to fly there, drag to look around':'tap any star to fly there, drag to look around'):
+  (keys?'click any star, even far ones. ~ links cross worlds. esc goes back, r to jump':'tap any star, even far ones. ~ links cross worlds');
+ if(viaKey){const f=ui.querySelector('.node.k,.node.x');f&&f.focus({preventScroll:true})}
 }
 
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-function camPos(){if(!view)return camera.position.clone();const off=view.pos.clone().sub(view.target);off.applyAxisAngle(UP,yaw);const right=new THREE.Vector3().crossVectors(off,UP).normalize();off.applyAxisAngle(right,pitch);return view.target.clone().add(off)}
-function fly(to,warp){
- const p0=camera.position.clone(),t0=target.clone();view=to;yaw=0;pitch=0;
- const d=p0.distanceTo(to.pos);
- if(reduce){camera.position.copy(to.pos);target.copy(to.target);fl=null;return}
- const mid=p0.clone().lerp(to.pos,.5).addScaledVector(UP,d*(warp?.35:.14));
- fl={p0,c:mid,t0,start:performance.now(),dur:Math.min(warp?3200:2400,Math.max(1100,d*(warp?6:9))),warp};
-}
+function camPos(){if(!view)return camera.position.clone();const off=view.pos.clone().sub(view.target);off.applyAxisAngle(UP,yaw);const right=new THREE.Vector3().crossVectors(off,UP);if(right.lengthSq()>1e-6)off.applyAxisAngle(right.normalize(),pitch);return view.target.clone().add(off)}
 function sizeFor(v){const big=Math.min(innerWidth,innerHeight)>620,k=innerHeight/(2*Math.tan(BASE_FOV*Math.PI/360));
- const leaf=!cur.k.length;for(const n of all){const r=R.get(n);if(r==='c'||r==='k'||r==='n'||(leaf&&n===cur.p)){const px=r==='c'?(big?(leaf?110:150):(leaf?78:104)):r==='k'?(big?92:62):r==='n'?(big?70:48):(big?90:62);n.want=px*v.pos.distanceTo(n.pos)/k}else n.want=n.base*(r==='p'?.9:.85)}}
-function go(n,viaKey,warp){cur=n;try{localStorage.setItem('hop.at',pathName(n))}catch(e){}history.replaceState(null,'',n===root?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));rebuild(viaKey);const v=viewOf(n);sizeFor(v);fly(v,warp)}
-function jump(){const pool=all.filter(n=>n.d===2&&n.w!==cur.w&&n.k.length);go(pool[Math.floor(Math.random()*pool.length)],false,true)}
+ for(const n of all){const r=R.get(n);if(r){const px=r==='c'?(big?140:104):(cur===root?(big?88:66):(big?84:66));n.want=px*v.pos.distanceTo(n.pos)/k}else n.want=n.base*.9}}
 
-// ---------- input ----------
+function go(n,{viaKey=false,warp=false,isBack=false}={}){
+ if(n===cur){n.bump=1;return}
+ const from=cur;
+ if(!isBack){trail.push(from);if(trail.length>40)trail.shift()}
+ cur=n;try{localStorage.setItem('hop.at',pathName(n))}catch(e){}
+ history.replaceState(null,'',n===root?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
+ // keep the heading you are already looking from, turned a little toward the way you are travelling
+ const lookFrom=camera.position.clone().sub(target).normalize();
+ let dir=lookFrom;
+ if(n!==root){const travel=n.pos.clone().sub(from===root?camera.position:from.pos);if(travel.lengthSq()>1e-6)dir=lookFrom.clone().multiplyScalar(.5).addScaledVector(travel.normalize(),-.5)}
+ else dir=V(0,.55,1);
+ if(dir.lengthSq()<1e-4)dir=lookFrom;dir.normalize();if(n!==root)dir=bestDir(n,dir);dir.y=Math.max(-.6,Math.min(.8,dir.y));dir.normalize();
+ rebuild(viaKey);const v=frame(n,dir);sizeFor(v);fly(v,warp);
+}
+function back(i,viaKey){if(i<0||i>=trail.length)return;const n=trail[i];trail=trail.slice(0,i);go(n,{viaKey,isBack:true})}
+function jump(){const pool=all.filter(n=>n.w!==cur.w&&n.d===2);go(pool[Math.floor(Math.random()*pool.length)],{warp:true})}
+
+function fly(to,warp){
+ const p0=camera.position.clone(),t0=target.clone();
+ const d=p0.distanceTo(to.pos)+t0.distanceTo(to.target);
+ view=to;yaw=0;pitch=0;
+ if(reduce){camera.position.copy(to.pos);target.copy(to.target);fl=null;return}
+ // pull back mid-flight so you see the web you are crossing
+ const out=p0.clone().sub(t0).normalize().add(to.dir).normalize();
+ const mid=p0.clone().lerp(to.pos,.5).addScaledVector(out,d*(warp?.45:.28));
+ fl={p0,c:mid,t0,start:performance.now(),dur:Math.min(warp?3400:2800,Math.max(1200,700+d*3.2)),warp};
+}
+
+// ---------- picking any star on screen ----------
+const tmp=new THREE.Vector3();
+function pick(x,y){let best=null,bd=1e9;const W=innerWidth,H=innerHeight,k=H/(2*Math.tan(camera.fov*Math.PI/360));
+ for(const n of all){if(n.op<.05)continue;tmp.copy(n.pos).project(camera);if(tmp.z>1)continue;
+  const sx=(tmp.x+1)/2*W,sy=(1-tmp.y)/2*H,r=Math.max(16,n.sc*.3*k/Math.max(1,camera.position.distanceTo(n.pos))),d=Math.hypot(sx-x,sy-y);
+  if(d<r&&d<bd){bd=d;best=n}}
+ return best}
+
 let drag=null;
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>6){drag.moved=true;canvas.classList.add('drag')}
- if(drag.moved&&!fl){yaw=drag.yaw-dx*.005;pitch=Math.max(-.9,Math.min(.9,drag.pitch-dy*.004))}});
-canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved&&!fl)jump();drag=null;canvas.classList.remove('drag')});
+canvas.addEventListener('pointermove',e=>{
+ if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>6){drag.moved=true;canvas.classList.add('drag');tip.style.opacity=0}
+  if(drag.moved&&!fl){yaw=drag.yaw-dx*.005;pitch=Math.max(-.9,Math.min(.9,drag.pitch-dy*.004))}return}
+ if(e.pointerType!=='mouse')return;
+ const n=pick(e.clientX,e.clientY);canvas.classList.toggle('over',!!n);
+ if(n&&!R.has(n)){tip.textContent=n.n;tip.style.transform=`translate(${e.clientX+14}px,${e.clientY+10}px)`;tip.style.opacity=1}else tip.style.opacity=0});
+canvas.addEventListener('pointerup',e=>{const d=drag;drag=null;canvas.classList.remove('drag');if(!d||d.moved)return;
+ const n=pick(e.clientX,e.clientY);if(n)go(n);else if(!fl)jump()});
 canvas.addEventListener('pointercancel',()=>{drag=null;canvas.classList.remove('drag')});
+canvas.addEventListener('pointerleave',()=>{tip.style.opacity=0});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
+ if(e.key==='Escape'||e.key==='Backspace'){if(trail.length){e.preventDefault();back(trail.length-1,true)}return}
  if(e.key==='r'||e.key==='R'){jump();return}
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
- const list=[...ui.querySelectorAll('.node.k,.node.n')].filter(b=>{if(b.style.visibility==='hidden')return false;const r=b.getBoundingClientRect();return r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight});if(!list.length)return;const i=list.indexOf(document.activeElement);
+ const list=[...ui.querySelectorAll('.node.k,.node.x')].filter(b=>{if(b.style.visibility==='hidden')return false;const r=b.getBoundingClientRect();return r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight});
+ if(!list.length)return;const i=list.indexOf(document.activeElement);
  const step=(e.key==='ArrowLeft'||e.key==='ArrowUp')?-1:1;list[(i<0?0:i+step+list.length)%list.length].focus({preventScroll:true});
 });
 
 function resize(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();
  const big=Math.min(W,H)>620;document.body.style.setProperty('--fs',(big?17:14)+'px');document.body.style.setProperty('--fc',(big?24:18)+'px');
- if(view){const nv=viewOf(cur);sizeFor(nv);if(fl){view=nv}else{view=nv;camera.position.copy(camPos());target.copy(view.target)}}}
+ if(view){const nv=frame(cur,view.dir);sizeFor(nv);view=nv;if(!fl){camera.position.copy(camPos());target.copy(view.target)}}}
 addEventListener('resize',resize);
-addEventListener('hashchange',()=>{let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch(e){}const hit=want?all.find(n=>pathName(n)===want):root;if(hit&&hit!==cur)go(hit,false)});
+addEventListener('hashchange',()=>{let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch(e){}const hit=want?all.find(n=>pathName(n)===want):root;if(hit&&hit!==cur)go(hit)});
 
 // ---------- loop ----------
-const tmp=new THREE.Vector3();let last=0;
-const L=r=>1-Math.pow(1-r,dt*60);let dt=1/60;
-function frame(now){
- requestAnimationFrame(frame);dt=Math.min(.25,last?(now-last)/1000:1/60);last=now;
+let last=0,dt=1/60;
+const L=r=>1-Math.pow(1-r,dt*60);
+function tick(now){
+ requestAnimationFrame(tick);dt=Math.min(.25,last?(now-last)/1000:1/60);last=now;
  if(fl){const t=Math.min(1,(now-fl.start)/fl.dur),e=ease(t),u=1-e;
   camera.position.set(0,0,0).addScaledVector(fl.p0,u*u).addScaledVector(fl.c,2*u*e).addScaledVector(view.pos,e*e);
-  target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.12)));
-  camera.fov=BASE_FOV+(fl.warp?32:9)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
+  target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.1)));
+  camera.fov=BASE_FOV+(fl.warp?28:6)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
   if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix()}}
- else if(view){const want=camPos(),w=reduce?0:Math.sin(now/2600)*.6;want.y+=w;camera.position.lerp(want,L(.12));target.lerp(view.target,L(.12))}
+ else if(view){const want=camPos();if(!reduce)want.y+=Math.sin(now/2600)*.6;camera.position.lerp(want,L(.12));target.lerp(view.target,L(.12))}
  camera.lookAt(target);
- // fade stars by role
- const arriving=!fl;lineMat.opacity+=((arriving?.26:.08)-lineMat.opacity)*L(.06);pathMat.opacity+=((arriving?.3:.1)-pathMat.opacity)*L(.06);const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),kpx=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))*.56;
- for(const n of all){const r=R.get(n);let to=r==='c'||r==='k'?1:r==='n'?.6:r==='p'?(n===cur.p&&!cur.k.length?.9:.75):.24;
-  if(r!=='c'&&r!=='k'&&r!=='n'){const px=n.sc*kpx/Math.max(1,camera.position.distanceTo(n.pos));if(px>34)to*=Math.max(0,1-(px-34)/30)}
+ const settled=!fl;lineMat.opacity+=((settled?.32:.1)-lineMat.opacity)*L(.06);crossMat.opacity+=((settled?.5:.15)-crossMat.opacity)*L(.06);
+ const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),kpx=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))*.56;
+ for(const n of all){const r=R.get(n);let to=r?1:.32;
+  if(!r){const px=n.sc*kpx/Math.max(1,camera.position.distanceTo(n.pos));if(px>36)to*=Math.max(0,1-(px-36)/30)}
   n.op+=(to-n.op)*lo;n.sc+=((n.want||n.base)-n.sc)*ls;n.bump*=lb;n.sprite.material.opacity=n.op;n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.18))}
  renderer.render(scene,camera);
- // pin html labels to their stars
  const H=innerHeight,W=innerWidth,k=H/(2*Math.tan(camera.fov*Math.PI/360));
  for(const s of shown){tmp.copy(s.n.pos).project(camera);const behind=tmp.z>1;
-  const dist=camera.position.distanceTo(s.n.pos),px=Math.max(26,s.n.sc*.56*k/dist);
-  s.b.style.width=s.b.style.height=px+'px';s.b.style.transform=`translate(${(tmp.x+1)/2*W-px/2}px,${(1-tmp.y)/2*H-px/2}px)`;s.b.style.visibility=behind?'hidden':'visible'}
+  let px=Math.max(26,s.n.sc*.56*k/Math.max(1,camera.position.distanceTo(s.n.pos)));
+  let cx=(tmp.x+1)/2*W,cy=(1-tmp.y)/2*H,edge=false;
+  if(s.n!==cur){const m=34,top=78,bot=H-46;
+   if(behind){cx=W-cx;cy=H-cy}
+   if(behind||cx<m||cx>W-m||cy<top||cy>bot){edge=true;const dx=cx-W/2,dy=cy-H/2,sx=dx?((dx>0?W-m:m)-W/2)/dx:1e9,sy=dy?((dy>0?bot:top)-H/2)/dy:1e9,k2=Math.min(Math.abs(sx),Math.abs(sy));
+    cx=W/2+dx*k2;cy=H/2+dy*k2;s.b.style.setProperty('--ang',Math.atan2(dy,dx)*180/Math.PI+'deg')}}
+  if(edge)px=28;
+  s.b.classList.toggle('edge',edge);
+  s.cx=cx;s.cy=cy;s.px=px;s.behind=false;
+  s.b.style.width=s.b.style.height=px+'px';s.b.style.transform=`translate(${cx-px/2}px,${cy-px/2}px)`;s.b.style.visibility='visible'}
+ // place each label on the clearest side of its star: below, above, right or left
+ const vis=shown.filter(s=>!s.behind);const boxes=[],stars=vis.map(s=>[s.cx,s.cy,s.px*.4]);
+ const order=vis.slice().sort((a,b)=>(b.n===cur)-(a.n===cur));
+ for(const s of order){s.w=s.w||s.l.offsetWidth||60;s.h=s.h||s.l.offsetHeight||18;const r=s.px/2+3;
+  const C=[[-s.w/2,r],[-s.w/2,-r-s.h],[r+2,-s.h/2],[-r-2-s.w,-s.h/2],[-s.w*.15,r],[-s.w*.85,r],[-s.w*.15,-r-s.h],[-s.w*.85,-r-s.h]];
+  const box=(i)=>{const [dx,dy]=C[i];const x=s.cx+dx,y=s.cy+dy;return [x,y,x+s.w,y+s.h]};
+  const cost=(i)=>{const [x0,y0,x1,y1]=box(i);let c=0;for(const b of boxes)c+=Math.max(0,Math.min(x1,b[2])-Math.max(x0,b[0]))*Math.max(0,Math.min(y1,b[3])-Math.max(y0,b[1]));
+   for(const [sx,sy,sr] of stars){if(sx===s.cx&&sy===s.cy)continue;c+=Math.max(0,Math.min(x1,sx+sr)-Math.max(x0,sx-sr))*Math.max(0,Math.min(y1,sy+sr)-Math.max(y0,sy-sr))}
+   if(x0<6)c+=(6-x0)*s.h;if(x1>W-6)c+=(x1-W+6)*s.h;return c+(i<4?i:4+i)*4};
+  let pick=s.n===cur?0:(s.side??0);if(s.n!==cur&&!fl){let bc=cost(pick)-40;for(let i=0;i<C.length;i++){const c=cost(i);if(c<bc){bc=c;pick=i}}}
+  s.side=pick;boxes.push(box(pick));
+  const [dx,dy]=C[pick],ox=dx.toFixed(1)+'px';
+  if(s.lastSide!==pick||s.lastPx!==Math.round(s.px)){s.lastPx=Math.round(s.px);s.l.style.setProperty('--ox',ox);s.l.style.setProperty('--oy',(dy)+'px');s.lastSide=pick}}
 }
 
 // ---------- start: drift in from deep space ----------
 resize();
-{let want='';try{want=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('hop.at')||''}catch(e){}const hit=want&&all.find(n=>pathName(n)===want);if(hit)cur=hit}
-const v0=viewOf(root);camera.position.copy(v0.pos).multiplyScalar(2.6).add(V(0,120,0));target.copy(v0.target);
-rebuild(false);{const v=viewOf(cur);sizeFor(v);fly(v,cur!==root)}
-requestAnimationFrame(frame);
+{let want='';try{const h=decodeURIComponent(location.hash.slice(1));want=h==='sky'?'':(h||localStorage.getItem('hop.at')||'')}catch(e){}
+ const start=frame(root,V(0,.55,1).normalize());camera.position.copy(start.pos).multiplyScalar(2.4);target.set(0,0,0);
+ cur=root;rebuild(false);sizeFor(start);view=start;fly(start,false);
+ const hit=want&&all.find(n=>pathName(n)===want);if(hit){trail=[];go(hit,{warp:true})}}
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>
