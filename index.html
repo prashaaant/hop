@@ -10,275 +10,722 @@
 :root{color-scheme:dark;--ink:#f3f1fa;--muted:rgba(243,241,250,.5)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "Space Mono",ui-monospace,Menlo,monospace;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
-#gl.drag{cursor:grabbing}
-#gl.over{cursor:pointer}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ui{position:fixed;inset:0;pointer-events:none}
 .node{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;outline:none;border-radius:50%;opacity:0;transition:opacity .5s}
 .node.on{opacity:1}
-.node .l{position:absolute;left:50%;top:50%;transform:translate(var(--ox,-50%),var(--oy,0px));transition:transform .35s ease;white-space:nowrap;font-size:var(--fs);color:rgba(243,241,250,.9);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:3px;cursor:inherit}
+.node .l{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:var(--fs);color:rgba(243,241,250,.92);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:4px;cursor:inherit}
+.node.k.top .l{font-size:var(--ft);font-weight:700}
 .node.c{cursor:default}
 .node.c .l{font-weight:700;color:#fff;font-size:var(--fc)}
-.node.x .l{color:#c9d4ff}
-.node.x .l::before{content:"~ ";color:rgba(201,212,255,.55)}
-.node .a{display:none;position:absolute;left:50%;top:50%;width:0;height:0;font-size:16px;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.6)}
-.node .a i{position:absolute;left:-7px;top:-11px;font-style:normal;transform:rotate(var(--ang,0deg))}
-.node.edge .a{display:block}
+.node.n .l{color:rgba(243,241,250,.55)}
+.node.c.leaf .l{font-size:var(--fa);white-space:normal;width:min(86vw,760px);text-align:center;line-height:1.15;margin-top:14px}
+.node.c.leaf .l::before{content:"tonight's search";display:block;font-size:11px;font-weight:400;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
 .node:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.35)}
-#tip{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;color:rgba(243,241,250,.85);text-shadow:0 1px 8px #000,0 0 2px #000;white-space:nowrap;opacity:0;transition:opacity .15s}
 .mark{position:fixed;top:max(14px,env(safe-area-inset-top));font-size:12px;color:var(--muted);pointer-events:none}
 #brand{left:18px}#world{right:18px}
 #path{position:fixed;top:max(36px,calc(env(safe-area-inset-top) + 22px));left:0;right:0;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 4px;padding:0 18px;pointer-events:none}
 #path button{pointer-events:auto;background:none;border:0;color:rgba(243,241,250,.5);font:inherit;font-size:11px;cursor:pointer;padding:4px 3px;outline:none}
 #path button:hover,#path button:focus-visible{color:#fff}
 #path i{font-style:normal;color:rgba(255,255,255,.22);font-size:11px}
-#hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;font-size:11px;color:rgba(243,241,250,.38);pointer-events:none;padding:0 16px}
+#more{position:fixed;left:50%;bottom:max(44px,calc(env(safe-area-inset-bottom) + 30px));transform:translateX(-50%);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:rgba(243,241,250,.8);font:inherit;font-size:12px;padding:9px 16px;border-radius:999px;cursor:pointer;outline:none;letter-spacing:.02em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#more:hover,#more:focus-visible{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
+#also{position:fixed;left:0;right:0;bottom:max(96px,calc(env(safe-area-inset-bottom) + 82px));display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;padding:0 18px;pointer-events:none}
+#also span{width:100%;text-align:center;font-size:11px;color:var(--muted);letter-spacing:.06em}
+#also button{pointer-events:auto;background:none;border:1px solid rgba(255,255,255,.14);border-radius:999px;color:rgba(243,241,250,.75);font:inherit;font-size:var(--fo);padding:6px 12px;cursor:pointer;outline:none}
+#also button:hover,#also button:focus-visible{color:#fff;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.06)}
+.node.n.quiet .l{display:none}
+#hint{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));text-align:center;font-size:11px;color:rgba(243,241,250,.36);pointer-events:none;padding:0 16px}
 #fail{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;padding:24px}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <div id="ui"></div>
-<div id="tip"></div>
 <div class="mark" id="brand">hop</div>
 <div class="mark" id="world"></div>
-<nav id="path" aria-label="Your trail"></nav>
+<nav id="path" aria-label="Where you are"></nav>
+<div id="also"></div>
+<button id="more" type="button">&#8635; new topics</button>
 <div id="hint"></div>
 <div id="fail">loading the sky<br>(needs WebGL and a connection to cdn.jsdelivr.net)</div>
 
 <script type="module">
 import * as THREE from 'three';
 
+// Topic / branch / search keyword, one space per level.
 const SRC=`Space
  Black holes
-  Event horizon
-  Sagittarius A*
-  Hawking radiation
-  Spaghettification
+  Event horizon explained
   First black hole photo
+  Spaghettification
+  Sagittarius A star
+ Voyager
+  Voyager golden record
+  Pale blue dot
+  Voyager leaving the solar system
+  Carl Sagan Cosmos
  Mars
   Olympus Mons
-  Curiosity rover
-  Mangalyaan
-  Valles Marineris
-  Blue Martian sunsets
- Voyager
-  Golden record
-   Kesarbai Kerkar
-   Chuck Berry
-   Whale songs
-   Hydrogen atom
-   Sounds of Earth
-  Pale blue dot
-  Interstellar
-  Carl Sagan
-  Grand tour
- Moon landing
-  Apollo 11
-  Saturn V
-  Chandrayaan-3
-  Moon dust
-  Far side
- Exoplanets
-  James Webb
-  Trappist-1
-  Goldilocks zone
-  Hot Jupiters
- Saturn's rings
-  Cassini
-  Enceladus geysers
-  Titan
-  Ring rain
+  Mangalyaan mission
+  Curiosity rover landing
+  Sunset on Mars
+ Moon
+  Apollo 11 landing
+  Chandrayaan-3 landing
+  Far side of the moon
+  Moon dust problem
 Oceans
  Octopus
-  Nine brains
-  Camouflage
-  Escape artists
-  Inky
-  Cuttlefish
- Mariana Trench
-  Challenger Deep
+  Octopus nine brains
+  Octopus escape artist
+  Cuttlefish camouflage
+  Mimic octopus
+ Deep sea
+  Mariana Trench dive
   Anglerfish
-  Snailfish
-  Deepest dives
+  Deep sea gigantism
+  Hydrothermal vents
  Shipwrecks
-  Titanic
-  Vasa
+  Titanic wreck today
+  Vasa ship
   Antikythera wreck
-  Sunken Dwarka
- Bioluminescence
-  Glowing beaches
-  Vampire squid
-  Firefly squid
+  Sunken city of Dwarka
+ Glowing sea
+  Bioluminescent beaches
+  Firefly squid Japan
   Comb jellies
- Giant squid
-  Kraken myth
-  Sperm whales
-  Colossal squid
-  First footage
+  Vampire squid
+Food
+ Biryani
+  Hyderabadi biryani
+  Lucknowi dum biryani
+  Kolkata biryani potato
+  History of biryani
+ Chai
+  Assam tea gardens
+  Darjeeling tea auction
+  Cutting chai Mumbai
+  How tea is processed
+ Street food
+  Pani puri
+  Vada pav history
+  Momos in Delhi
+  Jalebi making
+ Spices
+  Spice route history
+  Black pepper Kerala
+  Saffron farming Kashmir
+  Cardamom hills
+Lost cities
+ Indus valley
+  Dholavira
+  Mohenjo-daro
+  Indus script
+  Harappan drains
+ Pompeii
+  Pompeii eruption
+  Herculaneum scrolls
+  Pompeii graffiti
+  Vesuvius today
+ Hampi
+  Vijayanagara empire
+  Hampi stone chariot
+  Hampi musical pillars
+  Hampi boulders
+ Legends
+  Atlantis myth
+  Doggerland
+  Kumari Kandam
+  El Dorado
+Music
+ Ragas
+  Raag Malhar rain
+  Raag Bhairavi
+  Morning ragas
+  Kesarbai Kerkar
+ Instruments
+  How a sitar works
+  Tabla solo
+  Theremin
+  Biggest pipe organ
+ Film songs
+  R.D. Burman songs
+  A.R. Rahman early work
+  Playback singers
+  Sampling in Bollywood
+ Sound
+  Perfect pitch
+  Why songs get stuck
+  Sad chords explained
+  Anechoic room silence
+Animals
+ Crows
+  Crow intelligence
+  Crow funerals
+  Crows remember faces
+  Raven puzzles
+ Elephants
+  Elephant memory
+  Elephant infrasound
+  Kaziranga elephants
+  Elephant matriarch
+ Bees
+  Waggle dance
+  How honey is made
+  Queen bee
+  Asian giant hornet
+ Migrations
+  Arctic tern migration
+  Amur falcons Nagaland
+  Wildebeest crossing
+  Monarch butterflies
+Mysteries
+ Places
+  Bermuda Triangle
+  Nazca lines
+  Roopkund skeleton lake
+  Dyatlov Pass
+ Objects
+  Voynich manuscript
+  Antikythera mechanism
+  Baghdad battery
+  Piri Reis map
+ Sky
+  Tunguska event
+  Wow signal
+  Ball lightning
+  Taos hum
+ People
+  D.B. Cooper
+  Zodiac cipher
+  Princess Anastasia
+  Kaspar Hauser
 Machines
  Trains
-  Konkan Railway
+  Konkan railway
   Darjeeling toy train
-  Bullet trains
-  Steam engines
-  Pamban Bridge
+  Bullet train Japan
+  How a steam engine works
  Clocks
-  Atomic clocks
-  Big Ben
-  Antikythera mechanism
+  Atomic clock
+  Big Ben mechanism
   Jantar Mantar
+  Inside a mechanical watch
  Factories
-  Pencils
-  Glass bottles
-  Crayons
-  Potato chips
-  Bicycles
- Robots
-  Walking robots
-  Mars rovers
-  Robot arms
-  Automata
+  How pencils are made
+  How glass bottles are made
+  How crayons are made
+  How chips are made
  Flight
   Wright brothers
   Concorde
-  Jet engines
-  Paper planes
-  Hot air balloons
-Food
- Biryani
-  Hyderabadi
-  Lucknowi
-  Kolkata potato
-  Dum cooking
-  Saffron
- Chai
-  Assam tea
-  Darjeeling tea
-  Tea auctions
-  Cutting chai
-  Masala
- Dabbawalas
-  Lid code
-  Mumbai locals
-  Tiffin boxes
-  Lunch maths
- Spice routes
-  Black pepper
-  Calicut
-  Vasco da Gama
-  Nutmeg wars
-  Cardamom hills
- Street food
-  Pani puri
-  Vada pav
-  Momos
-  Kathi rolls
-  Jalebi
-Lost cities
- Dholavira
-  Harappan signboard
-  Water reservoirs
-  Indus script
-  Rann of Kutch
- Pompeii
-  Vesuvius
-  Plaster casts
-  Herculaneum scrolls
-  Roman graffiti
- Atlantis
-  Plato
-  Santorini
-  Doggerland
-  Sunken myths
- Hampi
-  Vijayanagara
-  Stone chariot
-  Musical pillars
-  Boulder hills
- Machu Picchu
-  Inca roads
-  Hiram Bingham
-  Llamas
-  Stone walls
-Music
- Ragas
-  Raag Malhar
-  Raag Bhairavi
-  Raag Yaman
-  Morning ragas
- Instruments
-  Sitar
-  Tabla
-  Theremin
-  Pipe organs
-  Veena
- Film songs
-  R.D. Burman
-  A.R. Rahman
-  Playback singers
-  Sampling
- Sound
-  Perfect pitch
-  Earworms
-  Silence
-  Sad chords
- Live
-  Woodstock
-  Qawwali nights
-  Busking
-  Desk concerts
-Animals
- Crows
-  Crow funerals
-  Tool use
-  Face memory
-  Ravens
- Elephants
-  Elephant memory
-  Infrasound
-  Kaziranga
-  Matriarchs
- Bees
-  Waggle dance
-  Honey
-  Queen bee
-  Hornets
- Migrations
-  Arctic tern
-  Amur falcons
-  Wildebeest
-  Monarch butterflies
- Tigers
-  Sundarbans
-  Project Tiger
-  Stripes
-  White tigers
-Mysteries
- Dyatlov Pass
-  Nine hikers
-  Avalanche theory
-  Ural mountains
- Tunguska
-  Airburst
-  Siberian forest
-  Meteor theories
- Roopkund
-  Skeleton lake
-  Himalayan trek
-  Ancient DNA
- Voynich manuscript
-  Unknown script
-  Strange plants
-  Codebreakers
- Bermuda Triangle
-  Flight 19
-  Rogue waves
-  Myth vs data
- Nazca lines
-  Hummingbird
-  Desert drawings
-  Seen from above`;
+  How jet engines work
+  Paper plane record
+Philosophy
+ Big questions
+  Ship of Theseus
+  Trolley problem
+  Brain in a vat
+  Free will debate
+ Old schools
+  Stoicism
+  Buddhist philosophy
+  Nyaya logic
+  Trial of Socrates
+ Mind
+  Hard problem of consciousness
+  Chinese room
+  What is a self
+  Dreams and reality
+ Living
+  Ikigai
+  Camus and the absurd
+  Effective altruism
+  Philosophy of happiness
+Medicine
+ History
+  First anaesthesia
+  Discovery of penicillin
+  Smallpox eradication
+  Sushruta surgery
+ Fixes
+  How vaccines work
+  Organ transplant
+  How a pacemaker works
+  Cochlear implant
+ Strange cases
+  Phineas Gage
+  Henrietta Lacks
+  Placebo effect
+  Hiccups that never stopped
+ Future
+  CRISPR explained
+  mRNA vaccines
+  Lab grown organs
+  Bionic limbs
+Sports
+ Cricket
+  1983 World Cup
+  Kapil Dev 175
+  Fastest ball ever bowled
+  How a cricket ball is made
+ Football
+  2022 World Cup final
+  Maradona goal of the century
+  Tiki taka
+  Indian football history
+ Olympics
+  Neeraj Chopra javelin
+  Usain Bolt 9.58
+  Milkha Singh
+  Ancient Olympics
+ Strange sports
+  Chess boxing
+  Sepak takraw
+  Underwater hockey
+  Cheese rolling
+Underwear
+ History
+  History of underwear
+  Ancient Egyptian loincloth
+  Victorian corsets
+  The langot
+ Making
+  How socks are made
+  How elastic is made
+  Cotton to fabric
+  Seamless knitting
+ Inventions
+  Invention of the bra
+  Boxers vs briefs history
+  Invention of the zipper
+  The Spanx story
+ Odd facts
+  Underwear in space
+  Astronaut diapers
+  Underwear on Everest
+  Why we wear underwear
+Architecture
+ Wonders
+  Taj Mahal secrets
+  Kailasa temple Ellora
+  Stepwells of India
+  Gol Gumbaz whispering gallery
+ Modern
+  Building the Burj Khalifa
+  Chandigarh Le Corbusier
+  Sydney Opera House
+  Lotus temple
+ Engineering
+  How skyscrapers stay up
+  Earthquake proof buildings
+  Pamban bridge
+  Tunnels under the sea
+ Homes
+  Tiny houses
+  Traditional Kerala houses
+  How warm is an igloo
+  Underground homes
+Languages
+ Scripts
+  Origin of Devanagari
+  Oldest Tamil inscriptions
+  Korean alphabet invention
+  Cuneiform
+ Lost
+  Linear B decoding
+  Dying languages
+  Rongorongo script
+  Sanskrit revival
+ Odd
+  Whistled language
+  Click languages
+  Toki Pona
+  Language with no numbers
+ Learning
+  How babies learn language
+  Polyglots
+  Accents explained
+  History of sign language
+Money
+ History
+  Barter to coins
+  First paper money China
+  History of the rupee
+  Gold standard
+ Crashes
+  1929 crash
+  Tulip mania
+  2008 financial crisis
+  Hyperinflation Zimbabwe
+ How it works
+  How banks create money
+  The UPI story
+  How inflation works
+  Why gold is valuable
+ Odd
+  Stone money of Yap
+  Most expensive coin
+  Counterfeit notes
+  Inside a currency press
+Weather
+ Monsoon
+  How the monsoon works
+  Cherrapunji rain
+  Mawsynram wettest place
+  Monsoon forecasting
+ Storms
+  How cyclones form
+  Tornado alley
+  Lightning in slow motion
+  Hailstorms
+ Extremes
+  Hottest place on earth
+  Oymyakon coldest town
+  Snow in the Sahara
+  Red rain Kerala
+ Clouds
+  Cloud types explained
+  Morning glory cloud
+  Cloud seeding
+  Noctilucent clouds
+Volcanoes
+ Famous
+  Krakatoa
+  Mount St Helens
+  Barren Island volcano
+  Iceland eruption 2021
+ Inside
+  How volcanoes form
+  Lava lake
+  Pyroclastic flow
+  Volcanic lightning
+ Living near
+  Living near Vesuvius
+  Farming on volcanoes
+  Geothermal Iceland
+  Hawaii lava flows
+ Super
+  Yellowstone supervolcano
+  Toba eruption
+  Deccan traps
+  Volcanic winter
+Dinosaurs
+ Giants
+  Argentinosaurus
+  T rex arms
+  Spinosaurus swimming
+  Titanosaurs of India
+ The end
+  Chicxulub asteroid
+  Birds are dinosaurs
+  Mass extinctions
+  Dinosaurs after the impact
+ Finding
+  How fossils form
+  Dinosaur eggs Gujarat
+  Fossil hunters
+  Dinosaur feathers in amber
+ Myths
+  Jurassic Park accuracy
+  Real dinosaur colours
+  Did dinosaurs roar
+  Loch Ness monster
+Movies
+ Making
+  How CGI works
+  Foley sound effects
+  Stunt doubles
+  Colour grading films
+ Indian cinema
+  Making of Sholay
+  Satyajit Ray
+  Mughal-e-Azam
+  Rajinikanth stunts
+ Animation
+  Studio Ghibli
+  The Pixar story
+  Making stop motion
+  Hand drawn animation
+ Classics
+  Charlie Chaplin films
+  2001 A Space Odyssey
+  Seven Samurai
+  Hitchcock suspense
+Art
+ Painters
+  Raja Ravi Varma
+  Amrita Sher-Gil
+  Van Gogh letters
+  Frida Kahlo
+ Indian art
+  Madhubani painting
+  Warli art
+  Tanjore painting
+  Ajanta caves
+ Methods
+  How paint was made
+  Fresco technique
+  Stained glass
+  Calligraphy
+ Mysteries
+  Mona Lisa smile
+  Stolen paintings
+  Art forgers
+  Who is Banksy
+Maths
+ Ideas
+  Sizes of infinity
+  Invention of zero
+  Golden ratio
+  Digits of pi
+ People
+  Ramanujan
+  Aryabhata
+  Euler
+  Emmy Noether
+ Puzzles
+  Monty Hall problem
+  Birthday paradox
+  Fermat's last theorem
+  Seven bridges of Konigsberg
+ Everyday
+  Maths of shuffling cards
+  Why bees use hexagons
+  Fractals in nature
+  Origami maths
+Human body
+ Brain
+  How memory works
+  Split brain
+  Phantom limb
+  Why we dream
+ Strange
+  Why we yawn
+  Goosebumps
+  Why fingers wrinkle in water
+  Why we hiccup
+ Limits
+  Longest without sleep
+  Free diving record
+  Human endurance running
+  The body in space
+ Inside
+  Gut bacteria
+  How blood is made
+  Heart in slow motion
+  How the eye works
+Sleep
+ Science
+  Why we sleep
+  REM sleep
+  Lucid dreaming
+  Sleep paralysis
+ Odd
+  Sleepwalking
+  Half brain sleep in birds
+  How dolphins sleep
+  Polyphasic sleep
+ History
+  Segmented sleep
+  Beds through history
+  Siesta culture
+  Night shift life
+ Better
+  Power nap
+  Blue light and sleep
+  Caffeine timing
+  Sleeping in space
+Coffee
+ Origins
+  Ethiopia coffee legend
+  Baba Budan coffee India
+  First coffee houses
+  Invention of instant coffee
+ Making
+  South Indian filter coffee
+  How an espresso machine works
+  Cold brew
+  Coffee roasting
+ Science
+  How caffeine works
+  How decaf is made
+  Coffee crema
+  Coffee and sleep
+ Culture
+  Indian Coffee House
+  Turkish coffee
+  Kopi luwak
+  Japan canned coffee
+Islands
+ Remote
+  Tristan da Cunha
+  North Sentinel Island
+  Easter Island statues
+  Pitcairn Island
+ India
+  Andaman islands
+  Majuli river island
+  Lakshadweep
+  Havelock coral reefs
+ Made
+  Dubai artificial islands
+  Floating islands Titicaca
+  Loktak lake phumdis
+  Hong Kong airport island
+ Strange
+  Snake Island Brazil
+  Island of the dolls
+  Surtsey new island
+  Bouvet Island
+Chess
+ Legends
+  Viswanathan Anand
+  Magnus Carlsen
+  Bobby Fischer
+  Judit Polgar
+ Games
+  The immortal game
+  Deep Blue vs Kasparov
+  Game of the century
+  Gukesh world championship
+ Ideas
+  Opening traps
+  Endgame basics
+  How chess engines think
+  Blindfold chess
+ History
+  Chaturanga origin
+  Chess in Persia
+  How the queen got powerful
+  Lewis chessmen
+Fashion
+ Clothes
+  Saree draping styles
+  History of jeans
+  The khadi story
+  Sneaker culture
+ Making
+  How silk is made
+  Banarasi weaving
+  Indigo dye
+  Fast fashion waste
+ History
+  Elizabethan ruffs
+  Turban styles
+  History of wigs
+  History of pockets
+ Future
+  Lab grown leather
+  Smart fabrics
+  Recycled clothes
+  Spider silk clothing
+Cars
+ Legends
+  Ambassador car story
+  Maruti 800
+  Ford Model T
+  Volkswagen Beetle
+ Speed
+  Bugatti top speed
+  Formula 1 aerodynamics
+  Land speed record
+  Drag racing
+ Inside
+  How car engines work
+  Electric car batteries
+  How a gearbox works
+  Car crash tests
+ Strange
+  Flying cars
+  Amphibious cars
+  Car graveyards
+  Solar car race
+Myths
+ Indian
+  Samudra manthan
+  Ram Setu
+  Vikram and Betaal
+  Panchatantra
+ Greek
+  The Odyssey
+  The Minotaur
+  Pandora's box
+  Icarus
+ Norse
+  Ragnarok
+  Thor's hammer
+  Yggdrasil
+  Loki
+ Creatures
+  Dragons across cultures
+  Yeti
+  Mermaids
+  Naga legends
+Spies
+ Famous
+  Mata Hari
+  Noor Inayat Khan
+  Cambridge spies
+  Kim Philby
+ Tools
+  Spy gadgets
+  Enigma machine
+  Dead drops
+  Invisible ink
+ Missions
+  Operation Mincemeat
+  Entebbe raid
+  Cuban missile crisis spies
+  History of RAW
+ Codes
+  Bletchley Park codebreakers
+  Navajo code talkers
+  One time pad
+  Kryptos sculpture
+Video games
+ History
+  Pong
+  History of Super Mario
+  The Tetris story
+  Game Boy
+ Making
+  How game physics works
+  Speedrunning
+  Pixel art
+  Video game music
+ Worlds
+  Biggest Minecraft builds
+  Zelda world design
+  Making the GTA map
+  Open world design
+ Culture
+  Esports
+  Arcades in India
+  Video game preservation
+  Retro consoles
+Comedy
+ Stand up
+  History of stand up
+  Indian stand up
+  Crowd work
+  How a joke is written
+ Silent
+  Buster Keaton stunts
+  Mr Bean
+  Laurel and Hardy
+  Chaplin The Kid
+ Science
+  Why we laugh
+  Laughter yoga
+  Why we can't tickle ourselves
+  Funniest joke study
+ TV
+  Making of The Office
+  Sitcom laugh tracks
+  Fawlty Towers
+  Panchayat series`;
 
 const FAM=[
  {name:'space',k:'gloss',c:[['#cfe8ff','#2f6dff'],['#e7d6ff','#7a48ff'],['#d2fbff','#1fa3d6'],['#ffd0c6','#e2483a'],['#fff2bf','#f2a51a'],['#ffffff','#a9b3cc']]},
@@ -291,55 +738,22 @@ const FAM=[
  {name:'mysteries',k:'rim',c:['#ffc23d','#ffab45','#c98bff','#ffe07a','#ff9a3d']}
 ];
 
-// Bridges between worlds: related ideas that live in different branches.
-const LINKS=[
- ['Whale songs','Sperm whales'],['Whale songs','Sound'],['Sampling','Sounds of Earth'],['Kesarbai Kerkar','Ragas'],['Chuck Berry','Live'],
- ['Hydrogen atom','Atomic clocks'],['Carl Sagan','Hawking radiation'],['Pale blue dot','Seen from above'],['Pale blue dot','James Webb'],
- ['Mangalyaan','Chandrayaan-3'],['Curiosity rover','Mars rovers'],['Mars','Mars rovers'],['Jantar Mantar','Space'],['Meteor theories','Space'],
- ['Saturn V','Concorde'],['Enceladus geysers','Bioluminescence'],['Titan','Mariana Trench'],['Silence','Black holes'],
- ['Antikythera mechanism','Antikythera wreck'],['Antikythera mechanism','Automata'],['Pipe organs','Clocks'],['Theremin','Robots'],['Tool use','Robot arms'],
- ['Sunken Dwarka','Atlantis'],['Sunken Dwarka','Dholavira'],['Ancient DNA','Dholavira'],['Indus script','Unknown script'],['Herculaneum scrolls','Voynich manuscript'],
- ['Kraken myth','Sunken myths'],['Titanic','Bermuda Triangle'],['Rogue waves','Shipwrecks'],['Vasco da Gama','Shipwrecks'],['Inca roads','Nazca lines'],
- ['Musical pillars','Instruments'],['Qawwali nights','Raag Yaman'],['A.R. Rahman','Raag Bhairavi'],['Earworms','Film songs'],['Infrasound','Sound'],
- ['Darjeeling toy train','Darjeeling tea'],['Mumbai locals','Konkan Railway'],['Cardamom hills','Chai'],['Masala','Spice routes'],['Saffron','Spice routes'],
- ['Amur falcons','Flight'],['Monarch butterflies','Flight'],['Hummingbird','Migrations'],['Camouflage','Tigers'],['Firefly squid','Giant squid'],
- ['Elephant memory','Face memory'],['Crow funerals','Elephants'],['Project Tiger','Kaziranga'],['Llamas','Animals'],['Hot air balloons','Paper planes'],['Bees','Food']
-];
-
-// ---------- graph ----------
-const root={n:'sky',k:[],d:0,w:-1,p:null,i:0,adj:new Set(),x:new Set()};
-const all=[];
-{const stack=[root];
+// ---------- topic trees ----------
+const topics=[];
+{const stack=[{k:topics}];
  for(const line of SRC.split('\n')){if(!line.trim())continue;const d=line.match(/^ */)[0].length+1;stack.length=d;const par=stack[d-1];
-  const node={n:line.trim(),k:[],d,p:par,i:par.k.length,w:d===1?par.k.length:par.w,adj:new Set(),x:new Set()};par.k.push(node);all.push(node);stack.push(node)}}
-const byName=new Map();for(const n of all)if(!byName.has(n.n))byName.set(n.n,n);
-const edges=[];
-const link=(a,b,cross)=>{if(a===b||a.adj.has(b))return;a.adj.add(b);b.adj.add(a);if(cross){a.x.add(b);b.x.add(a)}edges.push([a,b,cross])};
-for(const n of all)if(n.p!==root)link(n.p,n,false);
-for(const [a,b] of LINKS){const A=byName.get(a),B=byName.get(b);if(A&&B)link(A,B,true);else console.warn('hop: missing link',a,b)}
+  const node={n:line.trim(),k:[],d,p:d===1?null:par,i:(par.k||[]).length};
+  node.w=d===1?topics.length%FAM.length:par.w;(par.k).push(node);stack.push(node)}}
 
 const seed=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>((h=Math.imul(h^h>>>15,2246822507)^Math.imul(h^h>>>13,3266489909))>>>0)/4294967296};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const UP=V(0,1,0);
-const size=d=>22*Math.pow(.78,d-1);
+const spread=d=>110*Math.pow(.6,d);   // how far a node's children sit from it (set=0, topic=1, branch=2)
+const size=d=>26*Math.pow(.74,d-1);
+const basis=dir=>{const u=new THREE.Vector3().crossVectors(dir,UP);if(u.lengthSq()<1e-4)u.set(1,0,0);u.normalize();return [u,new THREE.Vector3().crossVectors(u,dir).normalize()]};
+const descend=(n,f)=>{f(n);n.k.forEach(c=>descend(c,f))};
 
-// ---------- layout: start as a tree, then let springs pull related ideas together ----------
-{const basis=dir=>{const u=new THREE.Vector3().crossVectors(dir,UP);if(u.lengthSq()<1e-4)u.set(1,0,0);u.normalize();return [u,new THREE.Vector3().crossVectors(u,dir).normalize()]};
- root.k.forEach((n,i)=>{const r=seed(n.n),a=i/root.k.length*Math.PI*2;n.pos=V(Math.cos(a)*150,(r()-.5)*70,Math.sin(a)*150);n.dir=V(Math.cos(a),0,Math.sin(a))});
- (function place(n){if(n!==root&&n.k.length){const D=90*Math.pow(.62,n.d-1),[u,v]=basis(n.dir),r=seed(n.n+'#'),off=r()*Math.PI*2,k=n.k.length;
-   n.k.forEach((c,i)=>{const a=off+i/k*Math.PI*2,rad=D*.75;c.pos=n.pos.clone().addScaledVector(n.dir,D*.7).addScaledVector(u,Math.cos(a)*rad).addScaledVector(v,Math.sin(a)*rad);c.dir=c.pos.clone().sub(n.pos).normalize().lerp(n.dir,.45).normalize()})}
-  n.k.forEach(place)})(root);
- const N=all.length,P=all.map(n=>n.pos),F=all.map(()=>new THREE.Vector3()),idx=new Map(all.map((n,i)=>[n,i]));
- const rest=(a,b,cross)=>cross?(a.d===1&&b.d===1?150:95):66*Math.pow(.9,Math.max(a.d,b.d)-2);
- const tmpv=new THREE.Vector3();
- for(let it=0;it<260;it++){const cool=1-it/260;F.forEach(f=>f.set(0,0,0));
-  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){tmpv.subVectors(P[i],P[j]);let d2=tmpv.lengthSq();if(d2>90000)continue;d2=Math.max(d2,4);const f=2200/d2;tmpv.multiplyScalar(f/Math.sqrt(d2));F[i].add(tmpv);F[j].sub(tmpv)}
-  for(const [a,b,cross] of edges){const i=idx.get(a),j=idx.get(b);tmpv.subVectors(P[j],P[i]);const d=tmpv.length()||1,f=(d-rest(a,b,cross))*(cross?.035:.08);tmpv.multiplyScalar(f/d);F[i].add(tmpv);F[j].sub(tmpv)}
-  for(let i=0;i<N;i++){F[i].addScaledVector(P[i],-.004);const m=F[i].length(),cap=6*cool+.5;if(m>cap)F[i].multiplyScalar(cap/m);P[i].add(F[i])}}
- const c=new THREE.Vector3();P.forEach(p=>c.add(p));c.divideScalar(N);P.forEach(p=>p.sub(c));
- root.pos=V(0,0,0);
-}
-
+const root=null;
 // ---------- star character textures ----------
 const P2=new Path2D('M50 6C60 32 68 40 94 50C68 60 60 68 50 94C40 68 32 60 6 50C32 40 40 32 50 6Z');
 const shade=(h,f=.7)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
@@ -369,222 +783,199 @@ document.getElementById('fail').style.display='none';
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 const scene=new THREE.Scene();scene.background=new THREE.Color('#000');
 const BASE_FOV=55;
-const camera=new THREE.PerspectiveCamera(BASE_FOV,1,.5,8000);
+const camera=new THREE.PerspectiveCamera(BASE_FOV,1,.5,9000);
 
 function starfield(count,rMin,rMax,sz,op,s){const r=seed(s),p=new Float32Array(count*3);
  for(let i=0;i<count;i++){const u=r()*2-1,t=r()*Math.PI*2,q=Math.sqrt(1-u*u),R=rMin+r()*(rMax-rMin);p[i*3]=q*Math.cos(t)*R;p[i*3+1]=u*R;p[i*3+2]=q*Math.sin(t)*R}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
- scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:'#fff',size:sz,sizeAttenuation:false,transparent:true,opacity:op,depthWrite:false})))}
-starfield(4200,1800,3600,1.4,.75,'far');
-starfield(1600,500,1700,1.1,.5,'mid');
-
-// coloured haze around each world's cluster
-root.k.forEach(w=>{const c=new THREE.Vector3(),list=all.filter(n=>n.w===w.w);list.forEach(n=>c.add(n.pos));c.divideScalar(list.length);
- const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(w),transparent:true,opacity:.1,blending:THREE.AdditiveBlending,depthWrite:false}));s.position.copy(c);s.scale.setScalar(300);scene.add(s)});
-
-// every connection, always visible: the web you travel through
-const webTree=[],webCross=[];for(const [a,b,cross] of edges)(cross?webCross:webTree).push(a.pos,b.pos);
-scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(webTree),new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:.07,depthWrite:false})));
-{const l=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(webCross),new THREE.LineDashedMaterial({color:'#9fb4ff',transparent:true,opacity:.14,dashSize:3,gapSize:5,depthWrite:false}));l.computeLineDistances();scene.add(l)}
-
-for(const n of all){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:starTex(n),transparent:true,depthWrite:false,opacity:0}));
- s.position.copy(n.pos);n.base=size(n.d)*1.6;s.scale.setScalar(n.base);scene.add(s);n.sprite=s;n.op=0;n.sc=n.base;n.bump=0}
+ const pts=new THREE.Points(g,new THREE.PointsMaterial({color:'#fff',size:sz,sizeAttenuation:false,transparent:true,opacity:op,depthWrite:false}));scene.add(pts);return pts}
+const farStars=starfield(4200,1800,3600,1.4,.75,'far');      // follows the camera: an endless sky
+const midStars=[starfield(1400,250,1100,1.1,.5,'midA'),starfield(1400,250,1100,1.1,.5,'midB')]; // passes by as you travel
 
 const live=new THREE.Group();scene.add(live);
 const lineMat=new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false});
-const crossMat=new THREE.LineDashedMaterial({color:'#b9c7ff',transparent:true,opacity:0,dashSize:3,gapSize:4,depthWrite:false});
+const pathMat=new THREE.LineDashedMaterial({color:'#fff',transparent:true,opacity:0,dashSize:2,gapSize:4,depthWrite:false});
+const treeMat=new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false});
+let treeLines=null,haze=[];
 
-// ---------- camera framing ----------
+function sprite(n){if(!n.sprite){const m=new THREE.SpriteMaterial({map:starTex(n),transparent:true,depthWrite:false,opacity:0});n.sprite=new THREE.Sprite(m);n.op=0}
+ n.base=size(n.d)*1.6;if(!n.sprite.parent){scene.add(n.sprite);n.op=0;n.sc=n.base}n.sprite.position.copy(n.pos);return n.sprite}
+
+// ---------- sets of random topics, laid out ahead of you in the sky ----------
+let bag=[];
+function draw(count,keep){const out=[];
+ while(out.length<count){if(!bag.length){bag=topics.slice();for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
+  const t=bag.pop();if(!out.includes(t)&&!(keep||[]).includes(t))out.push(t)}
+ return out}
+let set=null,active=new Set(),leaving=new Set();
+function makeSet(list,from){
+ const prev=set;
+ const anchor=prev?prev.pos.clone().addScaledVector(prev.dir,760).add(V((Math.random()-.5)*360,(Math.random()-.5)*160,(Math.random()-.5)*360)):V(0,0,0);
+ const dir=prev?prev.dir.clone().add(V((Math.random()-.5)*.7,(Math.random()-.5)*.25,(Math.random()-.5)*.7)).normalize():V(0,0,-1);
+ dir.y=Math.max(-.3,Math.min(.3,dir.y));dir.normalize();
+ const s={n:'topics',d:0,k:list,pos:anchor,dir,p:null,isSet:true};
+ for(const t of list)t.p=s;
+ place(s);
+ // the old set drifts away; the new one fades in
+ for(const n of active)leaving.add(n);active=new Set();
+ for(const t of list)descend(t,n=>{active.add(n);leaving.delete(n);sprite(n)});
+ // faint lines of every branch in this set
+ if(treeLines){treeLines.geometry.dispose();scene.remove(treeLines)}
+ const pts=[];for(const n of active)if(n.d>1)pts.push(n.p.pos,n.pos);
+ treeLines=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),treeMat);scene.add(treeLines);treeMat.opacity=0;
+ haze.forEach(h=>{h.material.dispose();scene.remove(h)});haze=list.map(t=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(t),transparent:true,opacity:.1,blending:THREE.AdditiveBlending,depthWrite:false}));h.position.copy(t.pos).addScaledVector(t.dir,60);h.scale.setScalar(260);scene.add(h);return h});
+ midStars[(sets++)%2].position.copy(anchor);
+ set=s;return s;
+}
+let sets=0;
+// Each node's children fan out ahead of it. On tall screens they stagger into rows so labels never share a line.
+const tall=()=>innerWidth<innerHeight*.9;
+function place(n){if(!n.k.length)return;const D=spread(n.d),[u,v]=basis(n.dir),r=seed(n.n+'#'),k=n.k.length,T=tall();
+ const off=n.isSet?Math.PI/4:Math.PI/4+.36,ex=n.isSet?(T?.8:1.2):(T?.9:1.25),ey=n.isSet?(T?1.1:.8):(T?1.6:.78);
+ n.k.forEach((c,i)=>{const a=off+i/k*Math.PI*2,rad=D*(n.isSet?.8:.75);
+  c.pos=n.pos.clone().addScaledVector(n.dir,n.isSet?0:D*(.6+r()*.15)).addScaledVector(u,Math.cos(a)*rad*ex).addScaledVector(v,Math.sin(a)*rad*ey);
+  c.dir=n.isSet?n.dir.clone():c.pos.clone().sub(n.pos).normalize().lerp(n.dir,.5).normalize();place(c)})}
+let wasTall=null;
+function relayout(){if(!set)return;place(set);for(const n of active)n.sprite.position.copy(n.pos);
+ if(treeLines){treeLines.geometry.dispose();const pts=[];for(const n of active)if(n.d>1)pts.push(n.p.pos,n.pos);treeLines.geometry=new THREE.BufferGeometry().setFromPoints(pts)}
+ haze.forEach((h,i)=>h.position.copy(set.k[i].pos).addScaledVector(set.k[i].dir,60))}
+
+// ---------- views ----------
 const halfMin=()=>{const hv=BASE_FOV*Math.PI/360;return Math.min(hv,Math.atan(Math.tan(hv)*camera.aspect))};
-const graphR=Math.max(...all.map(n=>n.pos.length()));
-const neighbours=n=>n===root?root.k:[...n.adj];
-// Place the camera on side `dir` of node n, far enough that every neighbour is in view.
-function close(n){const ms=neighbours(n),ds=ms.map(m=>m.pos.distanceTo(n.pos)).sort((a,b)=>a-b),med=ds[Math.floor(ds.length/2)]||0,lim=Math.max(95,med*1.3);return ms.filter(m=>m.pos.distanceTo(n.pos)<=lim)}
-function fitFrom(n,c){
- const u=new THREE.Vector3().crossVectors(c,UP);if(u.lengthSq()<1e-6)u.set(1,0,0);u.normalize();const w=new THREE.Vector3().crossVectors(u,c);
- const tv=Math.tan(BASE_FOV*Math.PI/360),th=tv*camera.aspect,mx=.8,lab=innerHeight>0?28/(innerHeight/2)*tv:0;
- let D=60;const offs=[];
- for(const m of close(n)){const o=m.pos.clone().sub(n.pos),along=o.dot(c),x=Math.abs(o.dot(u))+size(m.d)*1.1,y=Math.abs(o.dot(w))+size(m.d)*1.1;
-  D=Math.max(D,along+40,along+x/(th*mx),along+y/(tv*mx-lab));offs.push(o)}
- D=Math.min(D,700);
- const pts=offs.map(o=>{const z=Math.max(1,D-o.dot(c));return [o.dot(u)/z/th*innerWidth/2,o.dot(w)/z/tv*innerHeight/2]});
- return {D,pts};
-}
-function frame(n,dir){
- if(n===root){const dist=graphR*.62/Math.sin(halfMin()*.92);return {pos:dir.clone().multiplyScalar(dist),target:V(0,0,0),dir}}
- const {D}=fitFrom(n,dir);
- return {pos:n.pos.clone().addScaledVector(dir,D),target:n.pos.clone(),dir};
+function viewOf(n){
+ if(!n.k.length){ // arrival: the keyword up close, its siblings around
+  const p=n.p,c=new THREE.Vector3();p.k.forEach(k=>c.add(k.pos));c.divideScalar(p.k.length);
+  const dist=Math.max(70,size(n.d)*5.2/Math.tan(halfMin()));
+  const ax=n.pos.clone().sub(p.pos).normalize();
+  return {pos:n.pos.clone().addScaledVector(ax,-dist).addScaledVector(UP,dist*.12),target:n.pos.clone().addScaledVector(UP,-size(n.d)*.6)};
+ }
+ const c=new THREE.Vector3();n.k.forEach(k=>c.add(k.pos));c.divideScalar(n.k.length);
+ const ax=n.isSet?n.dir.clone():c.clone().sub(n.pos).normalize();
+ const tv=Math.tan(BASE_FOV*Math.PI/360),th=tv*camera.aspect,[u,v]=basis(ax);
+ let need=0;for(const k of n.k){const o=k.pos.clone().sub(c),x=Math.abs(o.dot(u))+size(k.d)*1.2+k.n.length*size(k.d)*.09,y=Math.abs(o.dot(v))+size(k.d)*1.8;need=Math.max(need,x/(th*.86),y/(tv*.74))}
+ const dist=Math.max(need,60);
+ return {pos:c.clone().addScaledVector(ax,-dist).addScaledVector(v,dist*.06),target:c.clone().addScaledVector(n.pos.clone().sub(c),n.isSet?0:.12)};
 }
 
-// Try many viewing angles; keep the one where this star's neighbours sit furthest apart on screen.
-const SPH=(()=>{const out=[],N=120,g=Math.PI*(3-Math.sqrt(5));for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y);out.push(V(Math.cos(g*i)*r,y,Math.sin(g*i)*r))}return out})();
-function bestDir(n,hint){
- let best=hint,bs=-1e9;
- for(const c of [hint,...SPH]){if(Math.abs(c.y)>.8)continue;
-  const {pts}=fitFrom(n,c);pts.push([0,0]);
-  // closest pair on screen in pixels, with room for a label under each star
-  let md=1e9;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const dx=Math.abs(pts[i][0]-pts[j][0]),dy=Math.abs(pts[i][1]-pts[j][1]);md=Math.min(md,Math.max(dx/1.8,dy))}
-  const sc=md+40*c.dot(hint);if(sc>bs){bs=sc;best=c}}
- return best.clone();
-}
-
-// ---------- state ----------
-const ui=document.getElementById('ui'),pathEl=document.getElementById('path'),hint=document.getElementById('hint'),worldEl=document.getElementById('world'),tip=document.getElementById('tip');
+// ---------- ui ----------
+const alsoEl=document.getElementById('also'),ui=document.getElementById('ui'),pathEl=document.getElementById('path'),hint=document.getElementById('hint'),worldEl=document.getElementById('world'),more=document.getElementById('more');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pathName=n=>{const a=[];for(let q=n;q&&q!==root;q=q.p)a.unshift(q.n);return a.join('/')};
-let cur=root,trail=[],shown=[],fl=null,view=null,yaw=0,pitch=0,R=new Map();
+const pathName=n=>{const a=[];for(let q=n;q&&!q.isSet;q=q.p)a.unshift(q.n);return a.join('/')};
+let cur=null,shown=[],fl=null,view=null,R=new Map();
 const target=new THREE.Vector3();
 
 function rebuild(viaKey){
- R=new Map();if(cur!==root)R.set(cur,'c');
- for(const m of neighbours(cur))R.set(m,cur.x.has(m)?'x':'k');
+ R=new Map();
+ for(let q=cur.p;q&&!q.isSet;q=q.p)R.set(q,'p');
+ if(!cur.isSet)R.set(cur,'c');
+ const ring=cur.k.length?cur.k:cur.p.k.filter(n=>n!==cur);for(const n of ring)R.set(n,cur.k.length?'k':'n');
  ui.innerHTML='';shown=[];
- for(const [n,role] of R){
-  const b=document.createElement('button');b.className='node '+role;b.innerHTML='<span class="a"><i>\u2192</i></span><span class="l"></span>';b.querySelector('.l').textContent=n.n;
-  b.setAttribute('aria-label',role==='c'?n.n+', you are here':role==='x'?n.n+', linked from another world':n.n);
-  b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;return}go(n,{viaKey:e.detail===0})});
+ for(const [n,role] of R){if(role==='p')continue;
+  const b=document.createElement('button');b.className='node '+role+(cur.isSet&&role==='k'?' top':'')+(role==='c'&&!n.k.length?' leaf':'')+(role==='n'?' quiet':'');
+  if(role==='n')b.tabIndex=-1;
+  b.innerHTML='<span class="l"></span>';b.querySelector('.l').textContent=n.n;
+  b.setAttribute('aria-label',role==='c'?(n.k.length?n.n+', you are here':"Tonight's search: "+n.n):n.n);
+  b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;return}go(n,e.detail===0)});
   b.addEventListener('pointerdown',e=>e.stopPropagation());
-  ui.appendChild(b);shown.push({n,b,l:b.querySelector('.l')});}
- document.fonts&&document.fonts.ready.then(()=>shown.forEach(s=>{s.w=0;s.h=0}));
+  ui.appendChild(b);shown.push({n,b});}
  requestAnimationFrame(()=>shown.forEach(s=>s.b.classList.add('on')));
- // trail of where you have been
- pathEl.innerHTML='';const tr=trail.slice(-4);
- if(trail.length>4)pathEl.insertAdjacentHTML('beforeend','<i>...</i>');
- tr.forEach((q,i)=>{if(i||trail.length>4)pathEl.insertAdjacentHTML('beforeend','<i>/</i>');const b=document.createElement('button');b.textContent=q===root?'sky':q.n;b.setAttribute('aria-label','Fly back to '+(q===root?'the whole sky':q.n));
-  b.onclick=e=>{e.stopPropagation();back(trail.length-tr.length+i,e.detail===0)};pathEl.appendChild(b)});
- // bright lines from here to every neighbour
+ alsoEl.innerHTML='';
+ if(!cur.isSet&&!cur.k.length){alsoEl.insertAdjacentHTML('beforeend','<span>or try</span>');for(const n of cur.p.k){if(n===cur)continue;const b=document.createElement('button');b.className='alt';b.textContent=n.n;b.onclick=e=>{e.stopPropagation();go(n,e.detail===0)};alsoEl.appendChild(b)}}
+ pathEl.innerHTML='';const anc=[];for(let q=cur.isSet?null:cur.p;q;q=q.p)anc.unshift(q);
+ anc.forEach((q,i)=>{if(i)pathEl.insertAdjacentHTML('beforeend','<i>/</i>');const b=document.createElement('button');b.textContent=q.isSet?'topics':q.n;b.setAttribute('aria-label','Back to '+(q.isSet?'the topics':q.n));b.onclick=e=>{e.stopPropagation();go(q,e.detail===0)};pathEl.appendChild(b)});
  live.children.forEach(c=>c.geometry.dispose());live.clear();
- if(cur!==root)for(const [m,role] of R){if(role==='c')continue;const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([cur.pos,m.pos]),role==='x'?crossMat:lineMat);if(role==='x')l.computeLineDistances();live.add(l)}
- lineMat.opacity=0;crossMat.opacity=0;
- worldEl.textContent=cur===root?'tonight':FAM[cur.w].name;
+ if(!cur.isSet)for(const [m,r] of R)if(r==='k')live.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([cur.pos,m.pos]),lineMat));
+ const chain=[];for(let q=cur;q&&!q.isSet;q=q.p)chain.push(q.pos);
+ if(chain.length>1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(chain),pathMat);l.computeLineDistances();live.add(l)}
+ lineMat.opacity=0;pathMat.opacity=0;
+ let top=cur;while(top.p&&!top.p.isSet)top=top.p;
+ worldEl.textContent=cur.isSet?'tonight':top.n.toLowerCase();
  const keys=matchMedia('(hover:hover)').matches&&innerWidth>900;
- hint.textContent=cur===root?(keys?'click any star to fly there, drag to look around':'tap any star to fly there, drag to look around'):
-  (keys?'click any star, even far ones. ~ links cross worlds. esc goes back, r to jump':'tap any star, even far ones. ~ links cross worlds');
- if(viaKey){const f=ui.querySelector('.node.k,.node.x');f&&f.focus({preventScroll:true})}
+ hint.textContent=cur.isSet?(keys?'pick a topic, or scroll / r for new ones':'pick a topic, or swipe up for new ones'):
+  !cur.k.length?(keys?'search this on YouTube. esc for other ideas':'search this on YouTube. tap a faint idea to switch'):
+  (keys?'arrows pick, enter goes in, esc goes back':'tap to go deeper');
+ if(viaKey){const f=ui.querySelector('.node.k')||alsoEl.querySelector('button');f&&f.focus({preventScroll:true})}
 }
+
+function sizeFor(v){const big=Math.min(innerWidth,innerHeight)>620,k=innerHeight/(2*Math.tan(BASE_FOV*Math.PI/360));
+ for(const n of active){const r=R.get(n);let px=0;
+  if(r==='c')px=n.k.length?(big?130:96):(big?200:150);
+  else if(r==='k')px=cur.isSet?(big?120:92):(big?92:68);
+  else if(r==='n')px=big?60:46;
+  n.want=px?px*v.pos.distanceTo(n.pos)/k:n.base*(r==='p'?.9:.8)}}
 
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-function camPos(){if(!view)return camera.position.clone();const off=view.pos.clone().sub(view.target);off.applyAxisAngle(UP,yaw);const right=new THREE.Vector3().crossVectors(off,UP);if(right.lengthSq()>1e-6)off.applyAxisAngle(right.normalize(),pitch);return view.target.clone().add(off)}
-function sizeFor(v){const big=Math.min(innerWidth,innerHeight)>620,k=innerHeight/(2*Math.tan(BASE_FOV*Math.PI/360));
- for(const n of all){const r=R.get(n);if(r){const px=r==='c'?(big?140:104):(cur===root?(big?88:66):(big?84:66));n.want=px*v.pos.distanceTo(n.pos)/k}else n.want=n.base*.9}}
-
-function go(n,{viaKey=false,warp=false,isBack=false}={}){
- if(n===cur){n.bump=1;return}
- const from=cur;
- if(!isBack){trail.push(from);if(trail.length>40)trail.shift()}
- cur=n;try{localStorage.setItem('hop.at',pathName(n))}catch(e){}
- history.replaceState(null,'',n===root?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
- // keep the heading you are already looking from, turned a little toward the way you are travelling
- const lookFrom=camera.position.clone().sub(target).normalize();
- let dir=lookFrom;
- if(n!==root){const travel=n.pos.clone().sub(from===root?camera.position:from.pos);if(travel.lengthSq()>1e-6)dir=lookFrom.clone().multiplyScalar(.5).addScaledVector(travel.normalize(),-.5)}
- else dir=V(0,.55,1);
- if(dir.lengthSq()<1e-4)dir=lookFrom;dir.normalize();if(n!==root)dir=bestDir(n,dir);dir.y=Math.max(-.6,Math.min(.8,dir.y));dir.normalize();
- rebuild(viaKey);const v=frame(n,dir);sizeFor(v);fly(v,warp);
-}
-function back(i,viaKey){if(i<0||i>=trail.length)return;const n=trail[i];if(n===cur){n.bump=1;return}trail=trail.slice(0,i);go(n,{viaKey,isBack:true})}
-function jump(){const pool=all.filter(n=>n.w!==cur.w&&n.d===2);go(pool[Math.floor(Math.random()*pool.length)],{warp:true})}
-
 function fly(to,warp){
- const p0=camera.position.clone(),t0=target.clone();
- const d=p0.distanceTo(to.pos)+t0.distanceTo(to.target);
- view=to;yaw=0;pitch=0;
+ const p0=camera.position.clone(),t0=target.clone();view=to;
+ const d=p0.distanceTo(to.pos);
  if(reduce){camera.position.copy(to.pos);target.copy(to.target);fl=null;return}
- // pull back mid-flight so you see the web you are crossing
- const out=p0.clone().sub(t0).normalize().add(to.dir).normalize();
- const mid=p0.clone().lerp(to.pos,.5).addScaledVector(out,d*(warp?.45:.28));
- fl={p0,c:mid,t0,start:performance.now(),dur:Math.min(warp?3400:2800,Math.max(1200,700+d*3.2)),warp};
+ const mid=p0.clone().lerp(to.pos,.5).addScaledVector(UP,d*(warp?.12:.1));
+ fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3000,Math.max(1800,d*2.2)):Math.min(2200,Math.max(1000,d*8)),warp};
 }
+function go(n,viaKey,warp){if(!n)return;cur=n;
+ history.replaceState(null,'',n.isSet?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
+ rebuild(viaKey);const v=viewOf(n);sizeFor(v);fly(v,warp)}
+let lastShuffle=0;
+function shuffle(viaKey){const now=performance.now();if(now-lastShuffle<900)return;lastShuffle=now;
+ const s=makeSet(draw(4,set?set.k:null));go(s,viaKey,true)}
 
-// ---------- picking any star on screen ----------
-const tmp=new THREE.Vector3();
-function pick(x,y){let best=null,bd=1e9;const W=innerWidth,H=innerHeight,k=H/(2*Math.tan(camera.fov*Math.PI/360));
- for(const n of all){if(n.op<.05)continue;tmp.copy(n.pos).project(camera);if(tmp.z>1)continue;
-  const sx=(tmp.x+1)/2*W,sy=(1-tmp.y)/2*H,r=Math.max(16,n.sc*.3*k/Math.max(1,camera.position.distanceTo(n.pos))),d=Math.hypot(sx-x,sy-y);
-  if(d<r&&d<bd){bd=d;best=n}}
- return best}
-
-let drag=null;
-canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{
- if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>6){drag.moved=true;canvas.classList.add('drag');tip.style.opacity=0}
-  if(drag.moved&&!fl){yaw=drag.yaw-dx*.005;pitch=Math.max(-.9,Math.min(.9,drag.pitch-dy*.004))}return}
- if(e.pointerType!=='mouse')return;
- const n=pick(e.clientX,e.clientY);canvas.classList.toggle('over',!!n);
- if(n&&!R.has(n)){tip.textContent=n.n;tip.style.transform=`translate(${e.clientX+14}px,${e.clientY+10}px)`;tip.style.opacity=1}else tip.style.opacity=0});
-canvas.addEventListener('pointerup',e=>{const d=drag;drag=null;canvas.classList.remove('drag');if(!d||d.moved)return;
- const n=pick(e.clientX,e.clientY);if(n)go(n);else if(!fl)jump()});
-canvas.addEventListener('pointercancel',()=>{drag=null;canvas.classList.remove('drag')});
-canvas.addEventListener('pointerleave',()=>{tip.style.opacity=0});
+// ---------- input ----------
+more.addEventListener('click',e=>{e.stopPropagation();shuffle(e.detail===0)});
+let sw=null;
+canvas.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY,t:performance.now()}});
+canvas.addEventListener('pointerup',e=>{if(!sw)return;const dy=e.clientY-sw.y,dx=e.clientX-sw.x,dt=performance.now()-sw.t;sw=null;
+ if(Math.abs(dy)>60&&Math.abs(dy)>Math.abs(dx)*1.3&&dt<900&&cur.isSet)shuffle()});
+addEventListener('wheel',e=>{if(cur&&cur.isSet&&Math.abs(e.deltaY)>12)shuffle()},{passive:true});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'||e.key==='Backspace'){if(trail.length){e.preventDefault();back(trail.length-1,true)}return}
- if(e.key==='r'||e.key==='R'){jump();return}
+ if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
+ if(e.key==='r'||e.key==='R'||e.key==='n'||e.key==='N'){shuffle(true);return}
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
- const list=[...ui.querySelectorAll('.node.k,.node.x')].filter(b=>{if(b.style.visibility==='hidden')return false;const r=b.getBoundingClientRect();return r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight});
- if(!list.length)return;const i=list.indexOf(document.activeElement);
+ const list=[...ui.querySelectorAll('.node.k'),...alsoEl.querySelectorAll('button')];if(!list.length)return;const i=list.indexOf(document.activeElement);
+ if(i<0&&document.activeElement===more&&e.key==='ArrowUp'){list[0].focus({preventScroll:true});return}
+ if(e.key==='ArrowDown'&&cur.isSet&&i>=0&&i===list.length-1){more.focus();return}
  const step=(e.key==='ArrowLeft'||e.key==='ArrowUp')?-1:1;list[(i<0?0:i+step+list.length)%list.length].focus({preventScroll:true});
 });
-
 function resize(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();
- const big=Math.min(W,H)>620;document.body.style.setProperty('--fs',(big?17:14)+'px');document.body.style.setProperty('--fc',(big?24:18)+'px');
- if(view){const nv=frame(cur,view.dir);sizeFor(nv);view=nv;if(!fl){camera.position.copy(camPos());target.copy(view.target)}}}
+ const big=Math.min(W,H)>620;const st=document.body.style;st.setProperty('--fs',(big?17:14)+'px');st.setProperty('--fc',(big?24:18)+'px');st.setProperty('--ft',(big?22:16)+'px');st.setProperty('--fa',(big?46:28)+'px');st.setProperty('--fo',(big?14:12)+'px');
+ if(wasTall!==null&&wasTall!==tall())relayout();wasTall=tall();
+ if(view&&cur){if(!fl)rebuild(false);const nv=viewOf(cur);sizeFor(nv);view=nv;if(!fl){camera.position.copy(nv.pos);target.copy(nv.target)}}}
 addEventListener('resize',resize);
-document.fonts&&document.fonts.ready.then(()=>shown.forEach(s=>{s.w=0;s.h=0}));
-addEventListener('hashchange',()=>{let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch(e){}const hit=want?all.find(n=>pathName(n)===want):root;if(hit&&hit!==cur)go(hit)});
+function fromHash(){let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch(e){}if(!want)return null;
+ const parts=want.split('/');let n=topics.find(t=>t.n===parts[0]);for(let i=1;n&&i<parts.length;i++)n=n.k.find(c=>c.n===parts[i]);return n||null}
+addEventListener('hashchange',()=>{const n=fromHash();if(!n||n===cur)return;let t=n;while(t.p&&!t.p.isSet)t=t.p;if(!active.has(t))makeSet([t,...draw(3,[t])]);go(n,false,true)});
 
 // ---------- loop ----------
-let last=0,dt=1/60;
+const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();let last=0,dt=1/60;
 const L=r=>1-Math.pow(1-r,dt*60);
 function tick(now){
  requestAnimationFrame(tick);dt=Math.min(.25,last?(now-last)/1000:1/60);last=now;
  if(fl){const t=Math.min(1,(now-fl.start)/fl.dur),e=ease(t),u=1-e;
   camera.position.set(0,0,0).addScaledVector(fl.p0,u*u).addScaledVector(fl.c,2*u*e).addScaledVector(view.pos,e*e);
   target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.1)));
-  camera.fov=BASE_FOV+(fl.warp?28:6)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
+  camera.fov=BASE_FOV+(fl.warp?26:7)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
   if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix()}}
- else if(view){const want=camPos();if(!reduce)want.y+=Math.sin(now/2600)*.6;camera.position.lerp(want,L(.12));target.lerp(view.target,L(.12))}
- camera.lookAt(target);
- const settled=!fl;lineMat.opacity+=((settled?.32:.1)-lineMat.opacity)*L(.06);crossMat.opacity+=((settled?.5:.15)-crossMat.opacity)*L(.06);
+ else if(view){const want=view.pos.clone();if(!reduce)want.y+=Math.sin(now/2600)*.5;camera.position.lerp(want,L(.12));target.lerp(view.target,L(.12))}
+ camera.lookAt(target);farStars.position.copy(camera.position);
+ const settled=!fl;lineMat.opacity+=((settled?.3:.1)-lineMat.opacity)*L(.06);pathMat.opacity+=((settled?.3:.1)-pathMat.opacity)*L(.06);treeMat.opacity+=((cur&&cur.isSet?.05:.08)-treeMat.opacity)*L(.04);
  const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),kpx=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))*.56;
- for(const n of all){const r=R.get(n);let to=r?1:.32;
-  if(!r){const px=n.sc*kpx/Math.max(1,camera.position.distanceTo(n.pos));if(px>36)to*=Math.max(0,1-(px-36)/30)}
-  n.op+=(to-n.op)*lo;n.sc+=((n.want||n.base)-n.sc)*ls;n.bump*=lb;n.sprite.material.opacity=n.op;n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.18))}
+ for(const n of active){const r=R.get(n);let to=r==='c'||r==='k'?1:r==='n'?.55:r==='p'?.7:(cur.isSet?0:.2);
+  if(r!=='c'&&r!=='k'){const px=n.sc*kpx/Math.max(1,camera.position.distanceTo(n.pos));if(px>(r==='n'?90:34))to*=Math.max(0,1-(px-(r==='n'?90:34))/26)}
+  if(r==='n'||r==='p'){tmp.copy(n.pos).project(camera);tmp2.copy(cur.pos).project(camera);const dpx=Math.hypot((tmp.x-tmp2.x)*innerWidth/2,(tmp.y-tmp2.y)*innerHeight/2);if(dpx<170)to*=Math.max(.06,dpx/170)}
+  n.op+=(to-n.op)*lo;n.sc+=((n.want||n.base)-n.sc)*ls;n.bump=(n.bump||0)*lb;n.sprite.material.opacity=n.op;n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.18))}
+ for(const n of leaving){n.op+=(0-n.op)*lo;n.sprite.material.opacity=n.op;if(n.op<.01){scene.remove(n.sprite);leaving.delete(n)}}
  renderer.render(scene,camera);
  const H=innerHeight,W=innerWidth,k=H/(2*Math.tan(camera.fov*Math.PI/360));
  for(const s of shown){tmp.copy(s.n.pos).project(camera);const behind=tmp.z>1;
-  let px=Math.max(26,s.n.sc*.56*k/Math.max(1,camera.position.distanceTo(s.n.pos)));
-  let cx=(tmp.x+1)/2*W,cy=(1-tmp.y)/2*H,edge=false;
-  if(s.n!==cur){const m=34,top=78,bot=H-46;
-   if(behind){cx=W-cx;cy=H-cy}
-   if(behind||cx<m||cx>W-m||cy<top||cy>bot){edge=true;const dx=cx-W/2,dy=cy-H/2,sx=dx?((dx>0?W-m:m)-W/2)/dx:1e9,sy=dy?((dy>0?bot:top)-H/2)/dy:1e9,k2=Math.min(Math.abs(sx),Math.abs(sy));
-    cx=W/2+dx*k2;cy=H/2+dy*k2;s.b.style.setProperty('--ang',Math.atan2(dy,dx)*180/Math.PI+'deg')}}
-  if(edge)px=28;
-  s.b.classList.toggle('edge',edge);
-  s.cx=cx;s.cy=cy;s.px=px;s.behind=false;
-  s.b.style.width=s.b.style.height=px+'px';s.b.style.transform=`translate(${cx-px/2}px,${cy-px/2}px)`;s.b.style.visibility='visible'}
- // spread edge arrows that landed on the same spot
- {const es=shown.filter(s=>s.b.classList.contains('edge'));for(let i=0;i<es.length;i++)for(let j=0;j<i;j++){const a=es[i],b=es[j];if(Math.hypot(a.cx-b.cx,a.cy-b.cy)<40){const onSide=a.cx<40||a.cx>W-40;if(onSide)a.cy=Math.min(H-46,b.cy+40);else a.cx=Math.min(W-34,b.cx+Math.max(40,(b.w||60)+12));a.b.style.transform=`translate(${a.cx-a.px/2}px,${a.cy-a.px/2}px)`}}}
- // place each label on the clearest side of its star: below, above, right or left
- const vis=shown.filter(s=>!s.behind);const boxes=[],stars=vis.map(s=>[s.cx,s.cy,s.px*.4]);
- const order=vis.slice().sort((a,b)=>(b.n===cur)-(a.n===cur));
- for(const s of order){s.w=s.w||s.l.offsetWidth||60;s.h=s.h||s.l.offsetHeight||18;const r=s.px/2+3;
-  const C=[[-s.w/2,r],[-s.w/2,-r-s.h],[r+2,-s.h/2],[-r-2-s.w,-s.h/2],[-s.w*.15,r],[-s.w*.85,r],[-s.w*.15,-r-s.h],[-s.w*.85,-r-s.h]];
-  const box=(i)=>{const [dx,dy]=C[i];const x=s.cx+dx,y=s.cy+dy;return [x,y,x+s.w,y+s.h]};
-  const cost=(i)=>{const [x0,y0,x1,y1]=box(i);let c=0;for(const b of boxes)c+=Math.max(0,Math.min(x1,b[2])-Math.max(x0,b[0]))*Math.max(0,Math.min(y1,b[3])-Math.max(y0,b[1]));
-   for(const [sx,sy,sr] of stars){if(sx===s.cx&&sy===s.cy)continue;c+=Math.max(0,Math.min(x1,sx+sr)-Math.max(x0,sx-sr))*Math.max(0,Math.min(y1,sy+sr)-Math.max(y0,sy-sr))}
-   if(x0<6)c+=(6-x0)*s.h;if(x1>W-6)c+=(x1-W+6)*s.h;return c+(i<4?i:4+i)*4};
-  let pick=s.n===cur?0:(s.side??0);if(s.n!==cur&&!fl){let bc=cost(pick)-40;for(let i=0;i<C.length;i++){const c=cost(i);if(c<bc){bc=c;pick=i}}}
-  s.side=pick;boxes.push(box(pick));
-  const [dx,dy]=C[pick],ox=dx.toFixed(1)+'px';
-  if(s.lastSide!==pick||s.lastPx!==Math.round(s.px)){s.lastPx=Math.round(s.px);s.l.style.setProperty('--ox',ox);s.l.style.setProperty('--oy',(dy)+'px');s.lastSide=pick}}
+  const px=Math.max(28,s.n.sc*.56*k/Math.max(1,camera.position.distanceTo(s.n.pos)));
+  s.b.style.width=s.b.style.height=px+'px';s.b.style.transform=`translate(${(tmp.x+1)/2*W-px/2}px,${(1-tmp.y)/2*H-px/2}px)`;s.b.style.visibility=behind?'hidden':'visible'}
 }
 
-// ---------- start: drift in from deep space ----------
+// ---------- start: a fresh handful of topics, or the spot in the link ----------
 resize();
-{let want='';try{const h=decodeURIComponent(location.hash.slice(1));want=h==='sky'?'':(h||localStorage.getItem('hop.at')||'')}catch(e){}
- const start=frame(root,V(0,.55,1).normalize());camera.position.copy(start.pos).multiplyScalar(2.4);target.set(0,0,0);
- cur=root;rebuild(false);sizeFor(start);view=start;fly(start,false);
- const hit=want&&all.find(n=>pathName(n)===want);if(hit){trail=[];go(hit,{warp:true})}}
+{const n=fromHash();let t=n;while(t&&t.p&&!t.p.isSet)t=t.p;
+ const s=makeSet(t?[t,...draw(3,[t])]:draw(4));
+ const v0=viewOf(s);camera.position.copy(v0.pos).addScaledVector(s.dir,-900).add(V(0,140,0));target.copy(v0.target);
+ go(n||s,false,!!n);}
 requestAnimationFrame(tick);
 </script>
 </body>

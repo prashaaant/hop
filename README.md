@@ -1,13 +1,15 @@
 # hop
 
-A keyword-only thinking toy for deciding what to watch next on YouTube. Every topic is a glowing star character in one connected 3D web. Pick any star, near or far, and you fly straight to it through the sky. Its neighbours light up around you, including dashed ~ links that bridge to other worlds (Whale songs to Sperm whales, Antikythera mechanism to Antikythera wreck).
+A keyword picker for deciding what to search on YouTube tonight. No links, no reading: just a short path from a random topic to a good search phrase.
 
 **Try it:** https://prashaaant.github.io/hop/
 
-- Tap any star to fly there, even a faint one far away. Arrows on the screen edge point to neighbours out of view.
-- Tap a name in your trail at the top, or press Esc, to fly back the way you came.
-- Drag to look around. Tap the empty sky to warp to a random topic.
-- On a TV or laptop: arrow keys pick, Enter flies, Esc goes back, R warps.
-- Every spot has its own link, for example https://prashaaant.github.io/hop/#Space/Voyager
+1. You get four random topics as glowing stars (Philosophy, Medicine, Sports, Underwear...).
+2. Not feeling them? Tap "new topics", swipe up, scroll, or press R, and you fly to a fresh set.
+3. Tap a topic to open its little tree, then a branch.
+4. Tap a keyword and you arrive: it shows big as tonight's search, with its siblings as "or try" options.
 
-One HTML file, no build step, uses three.js from a CDN. The keyword tree lives at the top of the script in `index.html`, one space per level, and `LINKS` below it lists the bridges between worlds.
+- On a TV or laptop: arrow keys pick, Enter goes in, Esc or Backspace goes back, R gives new topics.
+- Every spot has its own link, for example https://prashaaant.github.io/hop/#Oceans/Octopus/Cuttlefish%20camouflage
+
+One HTML file, no build step, uses three.js from a CDN. The topic trees live at the top of the script in `index.html` (`SRC`), one space per level: topic, branch, keyword. Add a topic by adding lines there.
