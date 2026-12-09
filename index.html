@@ -445,6 +445,7 @@ function rebuild(viaKey){
   b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;return}go(n,{viaKey:e.detail===0})});
   b.addEventListener('pointerdown',e=>e.stopPropagation());
   ui.appendChild(b);shown.push({n,b,l:b.querySelector('.l')});}
+ document.fonts&&document.fonts.ready.then(()=>shown.forEach(s=>{s.w=0;s.h=0}));
  requestAnimationFrame(()=>shown.forEach(s=>s.b.classList.add('on')));
  // trail of where you have been
  pathEl.innerHTML='';const tr=trail.slice(-4);
@@ -481,7 +482,7 @@ function go(n,{viaKey=false,warp=false,isBack=false}={}){
  if(dir.lengthSq()<1e-4)dir=lookFrom;dir.normalize();if(n!==root)dir=bestDir(n,dir);dir.y=Math.max(-.6,Math.min(.8,dir.y));dir.normalize();
  rebuild(viaKey);const v=frame(n,dir);sizeFor(v);fly(v,warp);
 }
-function back(i,viaKey){if(i<0||i>=trail.length)return;const n=trail[i];trail=trail.slice(0,i);go(n,{viaKey,isBack:true})}
+function back(i,viaKey){if(i<0||i>=trail.length)return;const n=trail[i];if(n===cur){n.bump=1;return}trail=trail.slice(0,i);go(n,{viaKey,isBack:true})}
 function jump(){const pool=all.filter(n=>n.w!==cur.w&&n.d===2);go(pool[Math.floor(Math.random()*pool.length)],{warp:true})}
 
 function fly(to,warp){
@@ -528,6 +529,7 @@ function resize(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);c
  const big=Math.min(W,H)>620;document.body.style.setProperty('--fs',(big?17:14)+'px');document.body.style.setProperty('--fc',(big?24:18)+'px');
  if(view){const nv=frame(cur,view.dir);sizeFor(nv);view=nv;if(!fl){camera.position.copy(camPos());target.copy(view.target)}}}
 addEventListener('resize',resize);
+document.fonts&&document.fonts.ready.then(()=>shown.forEach(s=>{s.w=0;s.h=0}));
 addEventListener('hashchange',()=>{let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch(e){}const hit=want?all.find(n=>pathName(n)===want):root;if(hit&&hit!==cur)go(hit)});
 
 // ---------- loop ----------
@@ -560,6 +562,8 @@ function tick(now){
   s.b.classList.toggle('edge',edge);
   s.cx=cx;s.cy=cy;s.px=px;s.behind=false;
   s.b.style.width=s.b.style.height=px+'px';s.b.style.transform=`translate(${cx-px/2}px,${cy-px/2}px)`;s.b.style.visibility='visible'}
+ // spread edge arrows that landed on the same spot
+ {const es=shown.filter(s=>s.b.classList.contains('edge'));for(let i=0;i<es.length;i++)for(let j=0;j<i;j++){const a=es[i],b=es[j];if(Math.hypot(a.cx-b.cx,a.cy-b.cy)<40){const onSide=a.cx<40||a.cx>W-40;if(onSide)a.cy=Math.min(H-46,b.cy+40);else a.cx=Math.min(W-34,b.cx+Math.max(40,(b.w||60)+12));a.b.style.transform=`translate(${a.cx-a.px/2}px,${a.cy-a.px/2}px)`}}}
  // place each label on the clearest side of its star: below, above, right or left
  const vis=shown.filter(s=>!s.behind);const boxes=[],stars=vis.map(s=>[s.cx,s.cy,s.px*.4]);
  const order=vis.slice().sort((a,b)=>(b.n===cur)-(a.n===cur));
