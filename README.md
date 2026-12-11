@@ -1,15 +1,15 @@
 # hop
 
-A keyword picker for deciding what to search on YouTube tonight. No links, no reading: just a short path from a random topic to a good search phrase.
+A question a day for deciding what to search on YouTube. No links, no reading: just a short path from a curious question to a good search phrase.
 
 **Try it:** https://prashaaant.github.io/hop/
 
-1. You get four random topics as glowing stars (Philosophy, Medicine, Sports, Underwear...).
-2. Not feeling them? Tap "new topics", swipe up, scroll, or press R, and you fly to a fresh set.
-3. Tap a topic to open its little tree, then a branch.
-4. Tap a keyword and you arrive: it shows big as tonight's search, with its siblings as "or try" options.
+1. Each day opens on one question as a glowing star, for example "Why do octopuses have nine brains?". Everyone sees the same one that day.
+2. Not feeling it? Tap the small swap button at the top right (or press R) and you fly to another question.
+3. Tap one of the smaller questions around it, then a search phrase.
+4. The phrase shows big. Search it on YouTube, or pick one of the "or try" options under it.
 
-- On a TV or laptop: arrow keys pick, Enter goes in, Esc or Backspace goes back, R gives new topics.
-- Every spot has its own link, for example https://prashaaant.github.io/hop/#Oceans/Octopus/Cuttlefish%20camouflage
+- On a TV or laptop: arrow keys pick, Enter goes in, Esc or Backspace goes back, R swaps the question.
+- Every spot has its own link, for example https://prashaaant.github.io/hop/#Why%20do%20octopuses%20have%20nine%20brains%3F
 
-One HTML file, no build step, uses three.js from a CDN. The topic trees live at the top of the script in `index.html` (`SRC`), one space per level: topic, branch, keyword. Add a topic by adding lines there.
+One HTML file, no build step, uses three.js from a CDN. The questions live at the top of the script in `index.html` (`SRC`), one space per level: question, smaller question, search phrase. They are hand-written on purpose; add one by adding lines there.
