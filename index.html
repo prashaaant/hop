@@ -14,21 +14,21 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 #ui{position:fixed;inset:0;pointer-events:none}
 .node{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;outline:none;border-radius:50%;opacity:0;transition:opacity .5s}
 .node.on{opacity:1}
-.node .l{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:var(--fs);color:rgba(243,241,250,.92);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:4px;cursor:inherit}
-.node.k.top .l{font-size:var(--ft);font-weight:700}
+.node .l{position:absolute;left:50%;top:100%;transform:translateX(-50%);width:max-content;max-width:var(--lw);white-space:normal;text-align:center;line-height:1.2;font-size:var(--fs);color:rgba(243,241,250,.92);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:4px;cursor:inherit}
 .node.c{cursor:default}
-.node.c .l{font-weight:700;color:#fff;font-size:var(--fc)}
+.node.c .l{font-weight:700;color:#fff;font-size:var(--fc);max-width:var(--lc)}
 .node.n .l{color:rgba(243,241,250,.55)}
-.node.c.leaf .l{font-size:var(--fa);white-space:normal;width:min(86vw,760px);text-align:center;line-height:1.15;margin-top:14px}
+.node.c.leaf .l{font-size:var(--fa);white-space:normal;width:min(86vw,760px);max-width:none;text-align:center;line-height:1.15;margin-top:14px}
 .node:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.35)}
 .mark{position:fixed;top:max(14px,env(safe-area-inset-top));font-size:12px;color:var(--muted);pointer-events:none}
-#brand{left:18px}#world{right:18px}
+#brand{left:18px}
+#swap{position:fixed;top:max(6px,calc(env(safe-area-inset-top) - 8px));right:8px;width:34px;height:34px;border-radius:50%;background:none;border:0;color:rgba(243,241,250,.45);font:inherit;font-size:17px;line-height:34px;padding:0;cursor:pointer;outline:none;transition:color .2s,transform .5s}
+#swap:hover,#swap:focus-visible{color:#fff}
+#swap:focus-visible{box-shadow:0 0 0 1px rgba(255,255,255,.6)}
 #path{position:fixed;top:max(36px,calc(env(safe-area-inset-top) + 22px));left:0;right:0;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 4px;padding:0 18px;pointer-events:none}
 #path button{pointer-events:auto;background:none;border:0;color:rgba(243,241,250,.5);font:inherit;font-size:11px;cursor:pointer;padding:4px 3px;outline:none}
 #path button:hover,#path button:focus-visible{color:#fff}
 #path i{font-style:normal;color:rgba(255,255,255,.22);font-size:11px}
-#more{position:fixed;left:50%;bottom:max(44px,calc(env(safe-area-inset-bottom) + 30px));transform:translateX(-50%);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:rgba(243,241,250,.8);font:inherit;font-size:12px;padding:9px 16px;border-radius:999px;cursor:pointer;outline:none;letter-spacing:.02em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#more:hover,#more:focus-visible{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
 #also{position:fixed;left:0;right:0;bottom:max(96px,calc(env(safe-area-inset-bottom) + 82px));display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;padding:0 18px;pointer-events:none}
 #also span{width:100%;text-align:center;font-size:11px;color:var(--muted);letter-spacing:.06em}
 #also button{pointer-events:auto;background:none;border:1px solid rgba(255,255,255,.14);border-radius:999px;color:rgba(243,241,250,.75);font:inherit;font-size:var(--fo);padding:6px 12px;cursor:pointer;outline:none}
@@ -42,689 +42,478 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 <canvas id="gl"></canvas>
 <div id="ui"></div>
 <div class="mark" id="brand">hop</div>
-<div class="mark" id="world"></div>
+<button id="swap" type="button" aria-label="Another question" title="Another question">&#8635;</button>
 <nav id="path" aria-label="Where you are"></nav>
 <div id="also"></div>
-<button id="more" type="button">&#8635; new topics</button>
 <div id="hint"></div>
 <div id="fail">loading the sky<br>(needs WebGL and a connection to cdn.jsdelivr.net)</div>
 
 <script type="module">
 import * as THREE from 'three';
 
-// Topic / branch / search keyword, one space per level.
-const SRC=`Space
- Black holes
-  Event horizon explained
-  First black hole photo
-  Spaghettification
-  Sagittarius A star
- Voyager
-  Voyager golden record
-  Pale blue dot
-  Voyager leaving the solar system
-  Carl Sagan Cosmos
- Mars
-  Olympus Mons
-  Mangalyaan mission
-  Curiosity rover landing
-  Sunset on Mars
- Moon
-  Apollo 11 landing
-  Chandrayaan-3 landing
-  Far side of the moon
-  Moon dust problem
-Oceans
- Octopus
-  Octopus nine brains
-  Octopus escape artist
+// Question / smaller question / search phrase, one space per level.
+const SRC=`Why do octopuses have nine brains?
+ How does an octopus think?
+  Octopus intelligence
+  Octopus arms thinking on their own
+  Octopus solving puzzles
+  Do octopuses dream?
+ How do they vanish?
   Cuttlefish camouflage
   Mimic octopus
- Deep sea
-  Mariana Trench dive
-  Anglerfish
-  Deep sea gigantism
-  Hydrothermal vents
- Shipwrecks
-  Titanic wreck today
-  Vasa ship
-  Antikythera wreck
-  Sunken city of Dwarka
- Glowing sea
-  Bioluminescent beaches
-  Firefly squid Japan
-  Comb jellies
+  How do octopuses change colour?
+  Octopus skin that senses light
+ How do they escape?
+  Octopus escape artist
+  Octopus squeezing through tiny holes
+  Inky the octopus escape
+  Octopus opening a jar
+ Who are their cousins?
   Vampire squid
-Food
- Biryani
-  Hyderabadi biryani
-  Lucknowi dum biryani
-  Kolkata biryani potato
-  History of biryani
- Chai
-  Assam tea gardens
-  Darjeeling tea auction
-  Cutting chai Mumbai
-  How tea is processed
- Street food
-  Pani puri
-  Vada pav history
-  Momos in Delhi
-  Jalebi making
- Spices
-  Spice route history
-  Black pepper Kerala
-  Saffron farming Kashmir
-  Cardamom hills
-Lost cities
- Indus valley
+  Giant squid first footage
+  Nautilus living fossil
+  Dumbo octopus
+What's inside a black hole?
+ What happens if you fall in?
+  Spaghettification
+  Event horizon explained
+  Time near a black hole
+  Interstellar black hole science
+ How did we photograph one?
+  First black hole photo
+  Event Horizon Telescope
+  Sagittarius A star image
+  Katie Bouman black hole
+ Do black holes die?
+  Hawking radiation explained
+  Black hole information paradox
+  Smallest possible black hole
+  Could a black hole hit Earth?
+ How big can they get?
+  TON 618
+  Supermassive black holes
+  Black hole jets
+  Quasars explained
+What did we send to aliens?
+ What's on the golden record?
+  Voyager golden record
+  Kesarbai Kerkar Voyager
+  Sounds of Earth record
+  Carl Sagan golden record
+ Where is Voyager now?
+  Voyager interstellar space
+  Voyager 1 distance live
+  When will Voyager go silent?
+  Fixing Voyager from Earth
+ Has anyone answered?
+  Wow signal
+  Arecibo message
+  Fermi paradox
+  SETI explained
+ What did Voyager see?
+  Pale blue dot
+  Voyager Jupiter photos
+  Voyager 2 Neptune
+  Saturn rings Voyager
+How does the monsoon know when to come?
+ How does it work?
+  How the monsoon works
+  Monsoon onset Kerala
+  Indian Ocean dipole
+  El Nino and the monsoon
+ Where does it rain most?
+  Mawsynram wettest place
+  Living root bridges Meghalaya
+  Agumbe rainforest
+  Cherrapunji rain
+ How do we predict it?
+  Monsoon forecasting India
+  How weather balloons work
+  How weather radar works
+  History of IMD
+ Why does rain smell?
+  Petrichor science
+  Mitti attar Kannauj
+  Geosmin smell
+  Raag Malhar rain
+Why do crows remember your face?
+ How smart are crows?
+  Crow intelligence
+  Crow solving eight step puzzle
+  New Caledonian crow tools
+  Crows using traffic to crack nuts
+ Do crows hold grudges?
+  Crows remember faces study
+  Crow funerals
+  Crows teaching each other
+  Crow gifts girl Seattle
+ Who else is clever?
+  Raven puzzles
+  Alex the parrot
+  Kea parrot
+  Pigeons recognise paintings
+ Why do crows matter in India?
+  Crows and shraadh
+  The thirsty crow story
+  Crows in Panchatantra
+  Crows in Indian cities
+Why do we dream?
+ What is a dream?
+  Dream science explained
+  REM sleep
+  Do animals dream?
+  Why we forget dreams
+ Can you control a dream?
+  Lucid dreaming
+  Sleep paralysis
+  Dream journals
+  Talking to dreamers study
+ Why do we sleep at all?
+  Why we sleep
+  Half brain sleep in birds
+  How dolphins sleep
+  Longest anyone stayed awake
+ How did people sleep before?
+  Segmented sleep
+  Beds through history
+  Siesta culture
+  Sleeping in space
+Could Atlantis have been real?
+ Which cities really sank?
+  Sunken city of Dwarka
+  Doggerland
+  Pavlopetri
+  Port Royal earthquake
+ Where did the story start?
+  Plato Atlantis
+  Santorini Minoan eruption
+  Kumari Kandam
+  Lemuria myth
+ Which lost cities were found?
   Dholavira
   Mohenjo-daro
+  Machu Picchu discovery
+  Angkor lidar
+ What's still missing?
+  El Dorado
   Indus script
-  Harappan drains
- Pompeii
+  Lost city of Z
+  Library of Alexandria
+What if Vesuvius erupted today?
+ What happened at Pompeii?
   Pompeii eruption
   Herculaneum scrolls
   Pompeii graffiti
-  Vesuvius today
- Hampi
-  Vijayanagara empire
-  Hampi stone chariot
-  Hampi musical pillars
-  Hampi boulders
- Legends
-  Atlantis myth
-  Doggerland
-  Kumari Kandam
-  El Dorado
-Music
- Ragas
-  Raag Malhar rain
-  Raag Bhairavi
-  Morning ragas
-  Kesarbai Kerkar
- Instruments
-  How a sitar works
-  Tabla solo
-  Theremin
-  Biggest pipe organ
- Film songs
-  R.D. Burman songs
-  A.R. Rahman early work
-  Playback singers
-  Sampling in Bollywood
- Sound
-  Perfect pitch
-  Why songs get stuck
-  Sad chords explained
-  Anechoic room silence
-Animals
- Crows
-  Crow intelligence
-  Crow funerals
-  Crows remember faces
-  Raven puzzles
- Elephants
-  Elephant memory
-  Elephant infrasound
-  Kaziranga elephants
-  Elephant matriarch
- Bees
-  Waggle dance
-  How honey is made
-  Queen bee
-  Asian giant hornet
- Migrations
-  Arctic tern migration
-  Amur falcons Nagaland
-  Wildebeest crossing
-  Monarch butterflies
-Mysteries
- Places
-  Bermuda Triangle
-  Nazca lines
-  Roopkund skeleton lake
-  Dyatlov Pass
- Objects
-  Voynich manuscript
-  Antikythera mechanism
-  Baghdad battery
-  Piri Reis map
- Sky
-  Tunguska event
-  Wow signal
-  Ball lightning
-  Taos hum
- People
-  D.B. Cooper
-  Zodiac cipher
-  Princess Anastasia
-  Kaspar Hauser
-Machines
- Trains
-  Konkan railway
-  Darjeeling toy train
-  Bullet train Japan
-  How a steam engine works
- Clocks
-  Atomic clock
-  Big Ben mechanism
-  Jantar Mantar
-  Inside a mechanical watch
- Factories
-  How pencils are made
-  How glass bottles are made
-  How crayons are made
-  How chips are made
- Flight
-  Wright brothers
-  Concorde
-  How jet engines work
-  Paper plane record
-Philosophy
- Big questions
-  Ship of Theseus
-  Trolley problem
-  Brain in a vat
-  Free will debate
- Old schools
-  Stoicism
-  Buddhist philosophy
-  Nyaya logic
-  Trial of Socrates
- Mind
-  Hard problem of consciousness
-  Chinese room
-  What is a self
-  Dreams and reality
- Living
-  Ikigai
-  Camus and the absurd
-  Effective altruism
-  Philosophy of happiness
-Medicine
- History
-  First anaesthesia
-  Discovery of penicillin
-  Smallpox eradication
-  Sushruta surgery
- Fixes
-  How vaccines work
-  Organ transplant
-  How a pacemaker works
-  Cochlear implant
- Strange cases
-  Phineas Gage
-  Henrietta Lacks
-  Placebo effect
-  Hiccups that never stopped
- Future
-  CRISPR explained
-  mRNA vaccines
-  Lab grown organs
-  Bionic limbs
-Sports
- Cricket
-  1983 World Cup
-  Kapil Dev 175
-  Fastest ball ever bowled
-  How a cricket ball is made
- Football
-  2022 World Cup final
-  Maradona goal of the century
-  Tiki taka
-  Indian football history
- Olympics
-  Neeraj Chopra javelin
-  Usain Bolt 9.58
-  Milkha Singh
-  Ancient Olympics
- Strange sports
-  Chess boxing
-  Sepak takraw
-  Underwater hockey
-  Cheese rolling
-Underwear
- History
-  History of underwear
-  Ancient Egyptian loincloth
-  Victorian corsets
-  The langot
- Making
-  How socks are made
-  How elastic is made
-  Cotton to fabric
-  Seamless knitting
- Inventions
-  Invention of the bra
-  Boxers vs briefs history
-  Invention of the zipper
-  The Spanx story
- Odd facts
-  Underwear in space
-  Astronaut diapers
-  Underwear on Everest
-  Why we wear underwear
-Architecture
- Wonders
-  Taj Mahal secrets
-  Kailasa temple Ellora
-  Stepwells of India
-  Gol Gumbaz whispering gallery
- Modern
-  Building the Burj Khalifa
-  Chandigarh Le Corbusier
-  Sydney Opera House
-  Lotus temple
- Engineering
-  How skyscrapers stay up
-  Earthquake proof buildings
-  Pamban bridge
-  Tunnels under the sea
- Homes
-  Tiny houses
-  Traditional Kerala houses
-  How warm is an igloo
-  Underground homes
-Languages
- Scripts
-  Origin of Devanagari
-  Oldest Tamil inscriptions
-  Korean alphabet invention
-  Cuneiform
- Lost
-  Linear B decoding
-  Dying languages
-  Rongorongo script
-  Sanskrit revival
- Odd
-  Whistled language
-  Click languages
-  Toki Pona
-  Language with no numbers
- Learning
-  How babies learn language
-  Polyglots
-  Accents explained
-  History of sign language
-Money
- History
-  Barter to coins
-  First paper money China
-  History of the rupee
-  Gold standard
- Crashes
-  1929 crash
-  Tulip mania
-  2008 financial crisis
-  Hyperinflation Zimbabwe
- How it works
-  How banks create money
-  The UPI story
-  How inflation works
-  Why gold is valuable
- Odd
-  Stone money of Yap
-  Most expensive coin
-  Counterfeit notes
-  Inside a currency press
-Weather
- Monsoon
-  How the monsoon works
-  Cherrapunji rain
-  Mawsynram wettest place
-  Monsoon forecasting
- Storms
-  How cyclones form
-  Tornado alley
-  Lightning in slow motion
-  Hailstorms
- Extremes
-  Hottest place on earth
-  Oymyakon coldest town
-  Snow in the Sahara
-  Red rain Kerala
- Clouds
-  Cloud types explained
-  Morning glory cloud
-  Cloud seeding
-  Noctilucent clouds
-Volcanoes
- Famous
+  Pompeii body casts
+ Who lives there now?
+  Living near Vesuvius
+  Vesuvius evacuation plan
+  Campi Flegrei
+  Naples red zone
+ Which eruptions changed the world?
   Krakatoa
-  Mount St Helens
-  Barren Island volcano
-  Iceland eruption 2021
- Inside
+  Tambora year without summer
+  Toba eruption
+  Deccan traps
+ What's inside a volcano?
   How volcanoes form
   Lava lake
   Pyroclastic flow
   Volcanic lightning
- Living near
-  Living near Vesuvius
-  Farming on volcanoes
-  Geothermal Iceland
-  Hawaii lava flows
- Super
-  Yellowstone supervolcano
-  Toba eruption
-  Deccan traps
-  Volcanic winter
-Dinosaurs
- Giants
-  Argentinosaurus
-  T rex arms
-  Spinosaurus swimming
-  Titanosaurs of India
- The end
-  Chicxulub asteroid
+How was Kailasa temple carved from one rock?
+ How was it done?
+  Kailasa temple Ellora
+  Rock cut architecture
+  Ellora caves
+  Kailasa temple mystery
+ What else was cut from stone?
+  Ajanta caves
+  Petra
+  Abu Simbel
+  Lalibela churches
+ How did old builders play with sound and light?
+  Gol Gumbaz whispering gallery
+  Hampi musical pillars
+  Stepwells of India
+  Jantar Mantar
+ How do we build wonders now?
+  Building the Burj Khalifa
+  Earthquake proof buildings
+  Chenab bridge
+  Tunnels under the sea
+Where did zero come from?
+ Who invented it?
+  Invention of zero
+  Brahmagupta
+  Bakhshali manuscript
+  Aryabhata
+ How big is infinity?
+  Sizes of infinity
+  Hilbert hotel
+  Cantor diagonal argument
+  Zeno's paradox
+ Who saw numbers differently?
+  Ramanujan
+  Euler
+  Emmy Noether
+  Shakuntala Devi
+ Where are numbers hiding?
+  Golden ratio
+  Fractals in nature
+  Why bees use hexagons
+  Maths of shuffling cards
+What makes a song stick in your head?
+ Why do songs stick?
+  Earworms science
+  Why music gives chills
+  Sad chords explained
+  Perfect pitch
+ How does a raga set a mood?
+  Morning ragas
+  Raag Bhairavi
+  Time theory of ragas
+  Kesarbai Kerkar
+ How are hit songs made?
+  R.D. Burman songs
+  A.R. Rahman early work
+  Sampling in Bollywood
+  Playback singers
+ What does silence sound like?
+  Anechoic chamber
+  John Cage 4'33
+  Quietest place on Earth
+  Tinnitus explained
+Who wrote the Voynich manuscript?
+ What is in it?
+  Voynich manuscript
+  Voynich plants
+  Voynich decoded claims
+  Carbon dating Voynich
+ Which codes were cracked?
+  Linear B decoding
+  Enigma machine
+  Zodiac cipher solved
+  Rosetta stone
+ Which are still unsolved?
+  Kryptos sculpture
+  Rongorongo script
+  Beale ciphers
+  Phaistos disc
+ Who cracks codes?
+  Bletchley Park codebreakers
+  Navajo code talkers
+  Alan Turing
+  One time pad
+Why do we laugh?
+ What is laughter for?
+  Why we laugh
+  Rats laughing when tickled
+  Laughter is contagious
+  Laughter yoga
+ Why can't you tickle yourself?
+  Why we can't tickle ourselves
+  Tickle science
+  Why some people are ticklish
+  Gargalesis and knismesis
+ How is a joke built?
+  How a joke is written
+  History of stand up
+  Crowd work
+  Indian stand up
+ Who made the world laugh without words?
+  Charlie Chaplin
+  Buster Keaton stunts
+  Mr Bean
+  Laurel and Hardy
+How does a cricket ball swing?
+ Why does it move in the air?
+  Swing bowling science
+  Reverse swing explained
+  Cricket ball seam
+  Wasim Akram swing
+ How is a ball made?
+  How a cricket ball is made
+  Dukes vs Kookaburra
+  Cricket balls of Meerut
+  Pink ball cricket
+ Which matches changed cricket?
+  1983 World Cup
+  Kapil Dev 175
+  2011 World Cup final
+  Bodyline series
+ How fast can it go?
+  Fastest ball ever bowled
+  Shoaib Akhtar 161
+  Batting reaction time
+  How a bowling machine works
+Why do we wear underwear?
+ When did it start?
+  History of underwear
+  Ancient Egyptian loincloth
+  The langot
+  Medieval braies
+ Who invented what?
+  Invention of the bra
+  Boxers vs briefs history
+  Invention of elastic
+  The Spanx story
+ How is it made?
+  How socks are made
+  Seamless knitting
+  Cotton to fabric
+  How elastic is made
+ What do astronauts wear?
+  Underwear in space
+  Astronaut diapers
+  Spacesuit layers
+  Laundry in space
+Are you the same person you were yesterday?
+ What makes you you?
+  Ship of Theseus
+  What is a self
+  Teleporter problem
+  Memory and identity
+ Can a machine understand?
+  Chinese room
+  Turing test
+  Hard problem of consciousness
+  Can AI be conscious?
+ Is any of this real?
+  Brain in a vat
+  Simulation hypothesis
+  Plato's cave
+  Zhuangzi butterfly dream
+ How should we live?
+  Stoicism
+  Camus and the absurd
+  Ikigai
+  Trolley problem
+How did doctors operate before anaesthesia?
+ What was surgery like?
+  Surgery before anaesthesia
+  First anaesthesia
+  Robert Liston fastest surgeon
+  Sushruta surgery
+ How did we beat infections?
+  Discovery of penicillin
+  Semmelweis handwashing
+  Smallpox eradication
+  How vaccines work
+ What are the strangest cases?
+  Phineas Gage
+  Henrietta Lacks
+  Placebo effect
+  Hiccups that never stopped
+ What can we fix now?
+  Organ transplant
+  Cochlear implant
+  Bionic limbs
+  CRISPR explained
+What did dinosaurs really look like?
+ What colour were they?
+  Real dinosaur colours
+  Dinosaur feathers in amber
   Birds are dinosaurs
+  Did dinosaurs roar?
+ How big did they get?
+  Argentinosaurus
+  Titanosaurs of India
+  Spinosaurus swimming
+  T rex arms
+ What ended them?
+  Chicxulub asteroid
+  The day the dinosaurs died
   Mass extinctions
-  Dinosaurs after the impact
- Finding
+  What survived the asteroid?
+ How do we know?
   How fossils form
   Dinosaur eggs Gujarat
   Fossil hunters
-  Dinosaur feathers in amber
- Myths
   Jurassic Park accuracy
-  Real dinosaur colours
-  Did dinosaurs roar
-  Loch Ness monster
-Movies
- Making
-  How CGI works
-  Foley sound effects
-  Stunt doubles
-  Colour grading films
- Indian cinema
-  Making of Sholay
-  Satyajit Ray
-  Mughal-e-Azam
-  Rajinikanth stunts
- Animation
-  Studio Ghibli
-  The Pixar story
-  Making stop motion
-  Hand drawn animation
- Classics
-  Charlie Chaplin films
-  2001 A Space Odyssey
-  Seven Samurai
-  Hitchcock suspense
-Art
- Painters
-  Raja Ravi Varma
-  Amrita Sher-Gil
-  Van Gogh letters
-  Frida Kahlo
- Indian art
-  Madhubani painting
-  Warli art
-  Tanjore painting
-  Ajanta caves
- Methods
-  How paint was made
-  Fresco technique
-  Stained glass
-  Calligraphy
- Mysteries
-  Mona Lisa smile
-  Stolen paintings
-  Art forgers
-  Who is Banksy
-Maths
- Ideas
-  Sizes of infinity
-  Invention of zero
-  Golden ratio
-  Digits of pi
- People
-  Ramanujan
-  Aryabhata
-  Euler
-  Emmy Noether
- Puzzles
-  Monty Hall problem
-  Birthday paradox
-  Fermat's last theorem
-  Seven bridges of Konigsberg
- Everyday
-  Maths of shuffling cards
-  Why bees use hexagons
-  Fractals in nature
-  Origami maths
-Human body
- Brain
-  How memory works
-  Split brain
-  Phantom limb
-  Why we dream
- Strange
-  Why we yawn
-  Goosebumps
-  Why fingers wrinkle in water
-  Why we hiccup
- Limits
-  Longest without sleep
-  Free diving record
-  Human endurance running
-  The body in space
- Inside
-  Gut bacteria
-  How blood is made
-  Heart in slow motion
-  How the eye works
-Sleep
- Science
-  Why we sleep
-  REM sleep
-  Lucid dreaming
-  Sleep paralysis
- Odd
-  Sleepwalking
-  Half brain sleep in birds
-  How dolphins sleep
-  Polyphasic sleep
- History
-  Segmented sleep
-  Beds through history
-  Siesta culture
-  Night shift life
- Better
-  Power nap
-  Blue light and sleep
-  Caffeine timing
-  Sleeping in space
-Coffee
- Origins
+How did seven beans start India's coffee?
+ Where did coffee begin?
   Ethiopia coffee legend
-  Baba Budan coffee India
+  Baba Budan coffee
   First coffee houses
-  Invention of instant coffee
- Making
+  Mocha port Yemen
+ How is it made?
   South Indian filter coffee
+  Coffee roasting
   How an espresso machine works
   Cold brew
-  Coffee roasting
- Science
+ What does it do to you?
   How caffeine works
   How decaf is made
-  Coffee crema
   Coffee and sleep
- Culture
+  Caffeine timing
+ How does the world drink it?
   Indian Coffee House
   Turkish coffee
-  Kopi luwak
   Japan canned coffee
-Islands
- Remote
-  Tristan da Cunha
-  North Sentinel Island
-  Easter Island statues
-  Pitcairn Island
- India
-  Andaman islands
-  Majuli river island
-  Lakshadweep
-  Havelock coral reefs
- Made
-  Dubai artificial islands
-  Floating islands Titicaca
-  Loktak lake phumdis
-  Hong Kong airport island
- Strange
-  Snake Island Brazil
-  Island of the dolls
-  Surtsey new island
-  Bouvet Island
-Chess
- Legends
+  Kopi luwak
+Why don't trains fall off the tracks?
+ How do the wheels stay on?
+  Why trains don't fall off tracks
+  Train wheel cone shape
+  How train brakes work
+  How railway points work
+ Which railways are wonders?
+  Konkan railway
+  Darjeeling toy train
+  Pamban bridge
+  Chenab bridge train
+ How fast can trains go?
+  Bullet train Japan
+  Maglev train
+  Vande Bharat
+  Hyperloop
+ How did steam start it all?
+  How a steam engine works
+  Fairy Queen locomotive
+  First train in India
+  Steam engine restoration
+How did a computer beat the chess champion?
+ How do engines think?
+  How chess engines think
+  Deep Blue vs Kasparov
+  AlphaZero chess
+  Stockfish vs AlphaZero
+ Who are the legends?
   Viswanathan Anand
   Magnus Carlsen
-  Bobby Fischer
   Judit Polgar
- Games
+  Bobby Fischer
+ Which games became famous?
   The immortal game
-  Deep Blue vs Kasparov
   Game of the century
   Gukesh world championship
- Ideas
-  Opening traps
-  Endgame basics
-  How chess engines think
-  Blindfold chess
- History
+  Kasparov vs Topalov 1999
+ Where did chess come from?
   Chaturanga origin
   Chess in Persia
   How the queen got powerful
   Lewis chessmen
-Fashion
- Clothes
-  Saree draping styles
-  History of jeans
-  The khadi story
-  Sneaker culture
- Making
-  How silk is made
-  Banarasi weaving
-  Indigo dye
-  Fast fashion waste
- History
-  Elizabethan ruffs
-  Turban styles
-  History of wigs
-  History of pockets
- Future
-  Lab grown leather
-  Smart fabrics
-  Recycled clothes
-  Spider silk clothing
-Cars
- Legends
-  Ambassador car story
-  Maruti 800
-  Ford Model T
-  Volkswagen Beetle
- Speed
-  Bugatti top speed
-  Formula 1 aerodynamics
-  Land speed record
-  Drag racing
- Inside
-  How car engines work
-  Electric car batteries
-  How a gearbox works
-  Car crash tests
- Strange
-  Flying cars
-  Amphibious cars
-  Car graveyards
-  Solar car race
-Myths
- Indian
-  Samudra manthan
-  Ram Setu
-  Vikram and Betaal
-  Panchatantra
- Greek
-  The Odyssey
-  The Minotaur
-  Pandora's box
-  Icarus
- Norse
-  Ragnarok
-  Thor's hammer
-  Yggdrasil
-  Loki
- Creatures
-  Dragons across cultures
-  Yeti
-  Mermaids
-  Naga legends
-Spies
- Famous
-  Mata Hari
-  Noor Inayat Khan
-  Cambridge spies
-  Kim Philby
- Tools
-  Spy gadgets
-  Enigma machine
-  Dead drops
-  Invisible ink
- Missions
-  Operation Mincemeat
-  Entebbe raid
-  Cuban missile crisis spies
-  History of RAW
- Codes
-  Bletchley Park codebreakers
-  Navajo code talkers
-  One time pad
-  Kryptos sculpture
-Video games
- History
-  Pong
-  History of Super Mario
-  The Tetris story
-  Game Boy
- Making
-  How game physics works
-  Speedrunning
-  Pixel art
-  Video game music
- Worlds
-  Biggest Minecraft builds
-  Zelda world design
-  Making the GTA map
-  Open world design
- Culture
-  Esports
-  Arcades in India
-  Video game preservation
-  Retro consoles
-Comedy
- Stand up
-  History of stand up
-  Indian stand up
-  Crowd work
-  How a joke is written
- Silent
-  Buster Keaton stunts
-  Mr Bean
-  Laurel and Hardy
-  Chaplin The Kid
- Science
-  Why we laugh
-  Laughter yoga
-  Why we can't tickle ourselves
-  Funniest joke study
- TV
-  Making of The Office
-  Sitcom laugh tracks
-  Fawlty Towers
-  Panchayat series`;
+Who lives on the loneliest island?
+ Which islands are the most remote?
+  Tristan da Cunha
+  Pitcairn Island
+  Easter Island statues
+  Bouvet Island
+ Which islands are forbidden?
+  North Sentinel Island
+  Snake Island Brazil
+  Surtsey new island
+  Poveglia island
+ Can people make islands?
+  Dubai artificial islands
+  Floating islands Titicaca
+  Loktak lake phumdis
+  Hong Kong airport island
+ What's on India's islands?
+  Andaman islands
+  Majuli river island
+  Lakshadweep
+  Barren Island volcano`;
 
 const FAM=[
  {name:'space',k:'gloss',c:[['#cfe8ff','#2f6dff'],['#e7d6ff','#7a48ff'],['#d2fbff','#1fa3d6'],['#ffd0c6','#e2483a'],['#fff2bf','#f2a51a'],['#ffffff','#a9b3cc']]},
@@ -758,8 +547,8 @@ const shade=(h,f=.7)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*
 const vi=n=>n.d===1?0:(n.i+n.d)%FAM[n.w].c.length;
 const colourOf=n=>{const f=FAM[n.w],v=f.c[vi(n)];return f.k==='rim'?v:v[1]};
 const texCache={};
-function starTex(n){
- const key=n.w+':'+vi(n);if(texCache[key])return texCache[key];
+function starTex(n,shut){
+ const key=n.w+':'+vi(n)+(shut?':z':'');if(texCache[key])return texCache[key];
  const f=FAM[n.w],v=f.c[vi(n)],cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
  x.translate(128,128);x.rotate(-8*Math.PI/180);x.scale(1.25,1.25);x.translate(-50,-50);x.lineJoin='round';
  let eye='#fff';
@@ -769,7 +558,7 @@ function starTex(n){
   if(f.k==='scan'){x.save();x.clip(P2);x.fillStyle='rgba(0,50,10,.28)';for(let y=0;y<100;y+=4)x.fillRect(0,y,100,1.5);x.restore()}
   x.save();x.translate(35,30);x.rotate(-38*Math.PI/180);x.fillStyle=`rgba(255,255,255,${f.k==='clay'?.7:.5})`;x.beginPath();x.ellipse(0,0,13,6.5,0,0,7);x.fill();x.restore();
   if(f.k==='clay')eye='#2b2838'}
- x.fillStyle=eye;x.beginPath();x.roundRect(38.5,41,8,16,4);x.roundRect(53.5,41,8,16,4);x.fill();
+ x.fillStyle=eye;x.beginPath();if(shut){x.roundRect(37.5,49,10,3.5,1.75);x.roundRect(52.5,49,10,3.5,1.75)}else{x.roundRect(38.5,41,8,16,4);x.roundRect(53.5,41,8,16,4)}x.fill();
  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return texCache[key]=t;
 }
 const softTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(cv);return t})();
@@ -798,15 +587,14 @@ const pathMat=new THREE.LineDashedMaterial({color:'#fff',transparent:true,opacit
 const treeMat=new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false});
 let treeLines=null,haze=[];
 
-function sprite(n){if(!n.sprite){const m=new THREE.SpriteMaterial({map:starTex(n),transparent:true,depthWrite:false,opacity:0});n.sprite=new THREE.Sprite(m);n.op=0}
+function sprite(n){if(!n.sprite){const m=new THREE.SpriteMaterial({map:starTex(n),transparent:true,depthWrite:false,opacity:0});n.sprite=new THREE.Sprite(m);n.op=0;n.ph=Math.random()*6.28;n.nb=performance.now()+Math.random()*5000}
  n.base=size(n.d)*1.6;if(!n.sprite.parent){scene.add(n.sprite);n.op=0;n.sc=n.base}n.sprite.position.copy(n.pos);return n.sprite}
 
-// ---------- sets of random topics, laid out ahead of you in the sky ----------
+// ---------- one question a day; the swap button flies you to another ----------
+const mix=(list,r)=>{const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const today=()=>{const order=mix(topics,seed('hop days')),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);return order[day%order.length]};
 let bag=[];
-function draw(count,keep){const out=[];
- while(out.length<count){if(!bag.length){bag=topics.slice();for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
-  const t=bag.pop();if(!out.includes(t)&&!(keep||[]).includes(t))out.push(t)}
- return out}
+function nextCentre(){const now=set&&set.k[0];let t;do{if(!bag.length)bag=mix(topics.filter(x=>x!==now),Math.random);t=bag.pop()}while(t===now);return t}
 let set=null,active=new Set(),leaving=new Set();
 function makeSet(list){
  const prev=set;
@@ -831,8 +619,8 @@ let sets=0;
 // Each node's children fan out ahead of it. On tall screens they stagger into rows so labels never share a line.
 const tall=()=>innerWidth<innerHeight*.9;
 function place(n){if(!n.k.length)return;const D=spread(n.d),[u,v]=basis(n.dir),r=seed(n.n+'#'),k=n.k.length,T=tall();
- const off=n.isSet?Math.PI/4:Math.PI/4+.36,ex=n.isSet?(T?.8:1.2):(T?.9:1.25),ey=n.isSet?(T?1.1:.8):(T?1.6:.78);
- n.k.forEach((c,i)=>{const a=off+i/k*Math.PI*2,rad=D*(n.isSet?.8:.75);
+ const off=n.isSet||n.d===1?Math.PI/4:Math.PI/4+.36,ex=n.isSet?(T?.8:1.2):(T?.9:1.25),ey=n.isSet?(T?1.1:.8):(T?1.6:.78);
+ n.k.forEach((c,i)=>{const a=off+i/k*Math.PI*2,rad=D*(n.isSet?.8:n.d===1?(T?1.1:1.5):.75);
   c.pos=n.pos.clone().addScaledVector(n.dir,n.isSet?0:D*(.6+r()*.15)).addScaledVector(u,Math.cos(a)*rad*ex).addScaledVector(v,Math.sin(a)*rad*ey);
   c.dir=n.isSet?n.dir.clone():c.pos.clone().sub(n.pos).normalize().lerp(n.dir,.5).normalize();place(c)})}
 let wasTall=null;
@@ -852,13 +640,13 @@ function viewOf(n){
  const c=new THREE.Vector3();n.k.forEach(k=>c.add(k.pos));c.divideScalar(n.k.length);
  const ax=n.isSet?n.dir.clone():c.clone().sub(n.pos).normalize();
  const tv=Math.tan(BASE_FOV*Math.PI/360),th=tv*camera.aspect,[u,v]=basis(ax);
- let need=0;for(const k of n.k){const o=k.pos.clone().sub(c),x=Math.abs(o.dot(u))+size(k.d)*1.2+k.n.length*size(k.d)*.09,y=Math.abs(o.dot(v))+size(k.d)*1.8;need=Math.max(need,x/(th*.86),y/(tv*.74))}
+ let need=0;for(const k of n.k){const o=k.pos.clone().sub(c),x=Math.abs(o.dot(u))+size(k.d)*1.2+Math.min(k.n.length,20)*size(k.d)*.09,y=Math.abs(o.dot(v))+size(k.d)*1.8;need=Math.max(need,x/(th*.86),y/(tv*.74))}
  const dist=Math.max(need,60);
  return {pos:c.clone().addScaledVector(ax,-dist).addScaledVector(v,dist*.06),target:c.clone().addScaledVector(n.pos.clone().sub(c),n.isSet?0:.12)};
 }
 
 // ---------- ui ----------
-const alsoEl=document.getElementById('also'),ui=document.getElementById('ui'),pathEl=document.getElementById('path'),hint=document.getElementById('hint'),worldEl=document.getElementById('world'),more=document.getElementById('more');
+const alsoEl=document.getElementById('also'),ui=document.getElementById('ui'),pathEl=document.getElementById('path'),hint=document.getElementById('hint'),swapEl=document.getElementById('swap');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pathName=n=>{const a=[];for(let q=n;q&&!q.isSet;q=q.p)a.unshift(q.n);return a.join('/')};
 let cur=null,shown=[],fl=null,view=null,R=new Map();
@@ -871,7 +659,7 @@ function rebuild(viaKey){
  const ring=cur.k.length?cur.k:cur.p.k.filter(n=>n!==cur);for(const n of ring)R.set(n,cur.k.length?'k':'n');
  ui.innerHTML='';shown=[];
  for(const [n,role] of R){if(role==='p')continue;
-  const b=document.createElement('button');b.className='node '+role+(cur.isSet&&role==='k'?' top':'')+(role==='c'&&!n.k.length?' leaf':'')+(role==='n'?' quiet':'');
+  const b=document.createElement('button');b.className='node '+role+(role==='c'&&!n.k.length?' leaf':'')+(role==='n'?' quiet':'');
   if(role==='n')b.tabIndex=-1;
   b.innerHTML='<span class="l"></span>';b.querySelector('.l').textContent=n.n;
   b.setAttribute('aria-label',role==='c'?(n.k.length?n.n+', you are here':'Search: '+n.n):n.n);
@@ -881,19 +669,14 @@ function rebuild(viaKey){
  requestAnimationFrame(()=>shown.forEach(s=>s.b.classList.add('on')));
  alsoEl.innerHTML='';
  if(!cur.isSet&&!cur.k.length){alsoEl.insertAdjacentHTML('beforeend','<span>or try</span>');for(const n of cur.p.k){if(n===cur)continue;const b=document.createElement('button');b.className='alt';b.textContent=n.n;b.onclick=e=>{e.stopPropagation();go(n,e.detail===0)};alsoEl.appendChild(b)}}
- pathEl.innerHTML='';const anc=[];for(let q=cur.isSet?null:cur.p;q;q=q.p)anc.unshift(q);
- anc.forEach((q,i)=>{if(i)pathEl.insertAdjacentHTML('beforeend','<i>/</i>');const b=document.createElement('button');b.textContent=q.isSet?'topics':q.n;b.setAttribute('aria-label','Back to '+(q.isSet?'the topics':q.n));b.onclick=e=>{e.stopPropagation();go(q,e.detail===0)};pathEl.appendChild(b)});
+ pathEl.innerHTML='';const anc=[];for(let q=cur.p;q&&!q.isSet;q=q.p)anc.unshift(q);
+ anc.forEach((q,i)=>{if(i)pathEl.insertAdjacentHTML('beforeend','<i>/</i>');const b=document.createElement('button');b.textContent=q.n;b.setAttribute('aria-label','Back to '+q.n);b.onclick=e=>{e.stopPropagation();go(q,e.detail===0)};pathEl.appendChild(b)});
  live.children.forEach(c=>c.geometry.dispose());live.clear();
  if(!cur.isSet&&cur.k.length){const bw=2*viewOf(cur).pos.distanceTo(cur.pos)*2*Math.tan(BASE_FOV*Math.PI/360)/innerHeight;for(const [m,r] of R)if(r==='k')live.add(beam(cur.pos,m.pos,bw))}
  const chain=[];for(let q=cur;q&&!q.isSet;q=q.p)chain.push(q.pos);
  if(chain.length>1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(chain),pathMat);l.computeLineDistances();live.add(l)}
  lineMat.opacity=0;pathMat.opacity=0;
- let top=cur;while(top.p&&!top.p.isSet)top=top.p;
- worldEl.textContent=cur.isSet?'tonight':top.n.toLowerCase();
- const keys=matchMedia('(hover:hover)').matches&&innerWidth>900;
- hint.textContent=cur.isSet?(keys?'pick a topic, or scroll / r for new ones':'pick a topic, or swipe up for new ones'):
-  !cur.k.length?(keys?'search this on YouTube. esc for other ideas':'search this on YouTube. tap a faint idea to switch'):
-  (keys?'arrows pick, enter goes in, esc goes back':'tap to go deeper');
+ hint.textContent=cur.k.length?'':'search this on YouTube';
  if(viaKey){const f=ui.querySelector('.node.k')||alsoEl.querySelector('button');f&&f.focus({preventScroll:true})}
 }
 
@@ -909,75 +692,83 @@ function fly(to,warp){
  const p0=camera.position.clone(),t0=target.clone();view=to;
  const d=p0.distanceTo(to.pos);
  if(reduce){camera.position.copy(to.pos);target.copy(to.target);fl=null;return}
- const mid=p0.clone().lerp(to.pos,.5).addScaledVector(UP,d*(warp?.12:.1));
- fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3000,Math.max(1800,d*2.2)):Math.min(2200,Math.max(1000,d*8)),warp};
+ const mid=p0.clone().lerp(to.pos,.5).addScaledVector(UP,d*(warp?.08:.05));
+ fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3400,Math.max(2200,d*2.4)):Math.min(2600,Math.max(1500,d*9)),warp};
 }
 function go(n,viaKey,warp){if(!n)return;cur=n;
- history.replaceState(null,'',n.isSet?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
+ history.replaceState(null,'',n.isSet||n===today()?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
  rebuild(viaKey);const v=viewOf(n);sizeFor(v);fly(v,warp)}
 let lastShuffle=0;
 function shuffle(viaKey){const now=performance.now();if(now-lastShuffle<900)return;lastShuffle=now;
- const s=makeSet(draw(4,set?set.k:null));go(s,viaKey,true)}
+ const t=nextCentre();makeSet([t]);go(t,viaKey,true);swapEl.style.transform='rotate('+(spins+=360)+'deg)'}
+let spins=0;
 
 // ---------- input ----------
-more.addEventListener('click',e=>{e.stopPropagation();shuffle(e.detail===0)});
-let sw=null;
-canvas.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY,t:performance.now()}});
-canvas.addEventListener('pointerup',e=>{if(!sw)return;const dy=e.clientY-sw.y,dx=e.clientX-sw.x,dt=performance.now()-sw.t;sw=null;
- if(Math.abs(dy)>60&&Math.abs(dy)>Math.abs(dx)*1.3&&dt<900&&cur.isSet)shuffle()});
-let lastWheel=0;
-addEventListener('wheel',e=>{const now=performance.now(),idle=now-lastWheel>400;lastWheel=now;if(idle&&!fl&&cur&&cur.isSet&&Math.abs(e.deltaY)>12)shuffle()},{passive:true});
+swapEl.addEventListener('click',e=>{e.stopPropagation();shuffle(e.detail===0)});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
+ if(e.key==='Escape'||e.key==='Backspace'){if(cur.p&&!cur.p.isSet){e.preventDefault();go(cur.p,true)}return}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='r'||e.key==='R'||e.key==='n'||e.key==='N'){shuffle(true);return}
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
  const list=[...ui.querySelectorAll('.node.k'),...alsoEl.querySelectorAll('button')];if(!list.length)return;const i=list.indexOf(document.activeElement);
- if(i<0&&document.activeElement===more&&e.key==='ArrowUp'){list[0].focus({preventScroll:true});return}
- if(e.key==='ArrowDown'&&cur.isSet&&i>=0&&i===list.length-1){more.focus();return}
  const step=(e.key==='ArrowLeft'||e.key==='ArrowUp')?-1:1;list[(i<0?0:i+step+list.length)%list.length].focus({preventScroll:true});
 });
 function resize(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();
- const big=Math.min(W,H)>620;const st=document.body.style;st.setProperty('--fs',(big?17:14)+'px');st.setProperty('--fc',(big?24:18)+'px');st.setProperty('--ft',(big?22:16)+'px');st.setProperty('--fa',(big?46:28)+'px');st.setProperty('--fo',(big?14:12)+'px');
+ const big=Math.min(W,H)>620;const st=document.body.style;st.setProperty('--fs',(big?17:14)+'px');st.setProperty('--fc',(big?24:18)+'px');st.setProperty('--ft',(big?22:16)+'px');st.setProperty('--fa',(big?46:28)+'px');st.setProperty('--fo',(big?14:12)+'px');st.setProperty('--lw',(big?280:150)+'px');st.setProperty('--lc',(big?560:Math.min(320,W*.8))+'px');
  const flip=wasTall!==null&&wasTall!==tall();if(flip)relayout();wasTall=tall();
  if(view&&cur){if(flip&&!fl)rebuild(false);const nv=viewOf(cur);sizeFor(nv);view=nv;if(!fl){camera.position.copy(nv.pos);target.copy(nv.target)}}}
 addEventListener('resize',resize);
 function fromHash(){let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch(e){}if(!want)return null;
  const parts=want.split('/');let n=topics.find(t=>t.n===parts[0]);for(let i=1;n&&i<parts.length;i++)n=n.k.find(c=>c.n===parts[i]);return n||null}
-addEventListener('hashchange',()=>{const n=fromHash();if(!n||n===cur)return;let t=n;while(t.p&&!t.p.isSet)t=t.p;if(!active.has(t))makeSet([t,...draw(3,[t])]);go(n,false,true)});
+addEventListener('hashchange',()=>{const n=fromHash();if(!n||n===cur)return;let t=n;while(t.p&&!t.p.isSet)t=t.p;if(!active.has(t))makeSet([t]);go(n,false,true)});
 
 // ---------- loop ----------
-const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();let last=0,dt=1/60;
+const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();let last=0,dt=1/60,speed=0;
+// Dust fixed in space around you: it drifts past as you travel, so you feel yourself move, not the sky.
+const DN=700,DS=260,dustBase=new Float32Array(DN*3),dustGeo=new THREE.BufferGeometry();
+{const r=seed('dust');for(let i=0;i<DN*3;i++)dustBase[i]=(r()-.5)*DS}
+dustGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(DN*3),3));
+const dustMat=new THREE.PointsMaterial({color:'#cfd6ff',map:softTex,size:2.2,sizeAttenuation:false,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending});
+const dust=new THREE.Points(dustGeo,dustMat);dust.frustumCulled=false;scene.add(dust);
+function dustMove(){const a=dustGeo.attributes.position.array,c=camera.position,cc=[c.x,c.y,c.z];
+ for(let i=0;i<DN*3;i++){const o=cc[i%3];let v=(dustBase[i]-o)%DS;v=(v+DS*1.5)%DS-DS/2;a[i]=o+v}
+ dustGeo.attributes.position.needsUpdate=true;dustMat.opacity+=((.3+speed*.5)-dustMat.opacity)*L(.1)}
 const L=r=>1-Math.pow(1-r,dt*60);
 function tick(now){
  requestAnimationFrame(tick);dt=Math.min(.25,last?(now-last)/1000:1/60);last=now;
  if(fl){const t=Math.min(1,(now-fl.start)/fl.dur),e=ease(t),u=1-e;
   camera.position.set(0,0,0).addScaledVector(fl.p0,u*u).addScaledVector(fl.c,2*u*e).addScaledVector(view.pos,e*e);
-  target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.1)));
-  camera.fov=BASE_FOV+(fl.warp?26:7)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
-  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix()}}
- else if(view){const want=view.pos.clone();if(!reduce)want.y+=Math.sin(now/2600)*.5;camera.position.lerp(want,L(.12));target.lerp(view.target,L(.12))}
+  target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*2)));
+  camera.fov=BASE_FOV+(fl.warp?18:5)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
+  speed=Math.sin(Math.PI*t);
+  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1}}
+ else if(view){speed=0;const want=view.pos.clone(),f=reduce?0:view.pos.distanceTo(view.target)*.014;
+  want.x+=Math.sin(now/4100)*f;want.y+=Math.sin(now/2900)*f*.6;want.z+=Math.cos(now/5300)*f;camera.position.lerp(want,L(.04));target.lerp(view.target,L(.08))}
+ dustMove();
  camera.lookAt(target);farStars.position.copy(camera.position);
  const settled=!fl;lineMat.opacity+=((settled?.75:.15)-lineMat.opacity)*L(.06);pathMat.opacity+=((settled?.3:.1)-pathMat.opacity)*L(.06);treeMat.opacity+=((cur&&cur.isSet?.05:.04)-treeMat.opacity)*L(.04);
  const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),kpx=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))*.56;
  for(const n of active){const r=R.get(n);let to=r==='c'||r==='k'?1:r==='n'?.55:r==='p'?.7:(cur.isSet?0:.1);
   if(r!=='c'&&r!=='k'){const px=n.sc*kpx/Math.max(1,camera.position.distanceTo(n.pos));if(px>(r==='n'?90:34))to*=Math.max(0,1-(px-(r==='n'?90:34))/26)}
   if(r==='n'||r==='p'){tmp.copy(n.pos).project(camera);tmp2.copy(cur.pos).project(camera);const dpx=Math.hypot((tmp.x-tmp2.x)*innerWidth/2,(tmp.y-tmp2.y)*innerHeight/2);if(dpx<170)to*=Math.max(.06,dpx/170)}
-  n.op+=(to-n.op)*lo;n.sc+=((n.want||n.base)-n.sc)*ls;n.bump=(n.bump||0)*lb;n.sprite.material.opacity=n.op;n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.18))}
+  n.op+=(to-n.op)*lo;n.sc+=((n.want||n.base)-n.sc)*ls;n.bump=(n.bump||0)*lb;n.sprite.material.opacity=n.op;
+  const live=!reduce&&n.op>.05;n.sprite.position.copy(n.pos);if(live)n.sprite.position.y+=Math.sin(now/1500+n.ph)*n.sc*.05+Math.sin(n.bump*Math.PI)*n.sc*.12;
+  n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.14+(live?Math.sin(now/1200+n.ph)*.025:0)));
+  if(now>n.nb){n.be=now+140;n.nb=now+2500+Math.random()*5500}const shut=now<n.be;if(shut!==!!n.shut){n.shut=shut;n.sprite.material.map=starTex(n,shut)}}
  for(const n of leaving){n.op+=(0-n.op)*lo;n.sprite.material.opacity=n.op;if(n.op<.01){scene.remove(n.sprite);leaving.delete(n)}}
  renderer.render(scene,camera);
  const H=innerHeight,W=innerWidth,k=H/(2*Math.tan(camera.fov*Math.PI/360));
- for(const s of shown){tmp.copy(s.n.pos).project(camera);const behind=tmp.z>1;
+ for(const s of shown){tmp.copy(s.n.sprite.position).project(camera);const behind=tmp.z>1;
   const px=Math.max(28,s.n.sc*.56*k/Math.max(1,camera.position.distanceTo(s.n.pos)));
   s.b.style.width=s.b.style.height=px+'px';s.b.style.transform=`translate(${(tmp.x+1)/2*W-px/2}px,${(1-tmp.y)/2*H-px/2}px)`;s.b.style.visibility=behind?'hidden':'visible'}
 }
 
-// ---------- start: a fresh handful of topics, or the spot in the link ----------
+// ---------- start: today's question, or the spot in the link ----------
 resize();
-{const n=fromHash();let t=n;while(t&&t.p&&!t.p.isSet)t=t.p;
- const s=makeSet(t?[t,...draw(3,[t])]:draw(4));
- const v0=viewOf(s);camera.position.copy(v0.pos).addScaledVector(s.dir,-900).add(V(0,140,0));target.copy(v0.target);
- go(n||s,false,!!n);}
+{const n=fromHash();let t=n;while(t&&t.p&&!t.p.isSet)t=t.p;t=t||today();
+ const s=makeSet([t]);
+ const v0=viewOf(t);camera.position.copy(v0.pos).addScaledVector(s.dir,-700).add(V(0,90,0));target.copy(v0.target).addScaledVector(s.dir,-200);
+ go(n||t,false,true);}
 requestAnimationFrame(tick);
 </script>
 </body>
