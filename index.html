@@ -610,8 +610,10 @@ for(const [x,y] of ECHOES){const a=named(x)[0],b=named(y)[0];if(a&&b&&a!==b)link
 // Bridges: the outer stars of neighbouring clusters reach for each other, so you can walk on in any direction.
 const topOf=n=>{while(n.p)n=n.p;return n},nb=new Map();
 for(const d of [3,2]){const list=all.filter(n=>n.d===d),max=d===3?250:340;
- for(const a of list){let best=null,bd=max;for(const b of list){if(topOf(b)===topOf(a))continue;const dd=a.pos.distanceTo(b.pos);if(dd<bd){bd=dd;best=b}}
-  if(best&&(nb.get(a)||0)<2&&(nb.get(best)||0)<2){link(a,best,'bridge');nb.set(a,(nb.get(a)||0)+1);nb.set(best,(nb.get(best)||0)+1)}}}
+ for(const a of list){if((nb.get(a)||0)>=2)continue;
+  const near=list.filter(b=>topOf(b)!==topOf(a)&&a.pos.distanceTo(b.pos)<max).sort((x,y)=>a.pos.distanceTo(x.pos)-a.pos.distanceTo(y.pos));
+  const best=near.find(b=>(nb.get(b)||0)<2&&!adj.get(a).has(b));   // nearest neighbour that still has room
+  if(best){link(a,best,'bridge');nb.set(a,(nb.get(a)||0)+1);nb.set(best,(nb.get(best)||0)+1)}}}
 const edgeOf=(a,b)=>edges.find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a)),kindOf=(a,b)=>{const e=edgeOf(a,b);return e&&e.kind};
 const exits=n=>{const s=new Set(adj.get(n));if(n.d===3)n.p.k.forEach(x=>x!==n&&s.add(x));return [...s]};
 
@@ -755,12 +757,17 @@ addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(!q)return;
  if(ptr.size===2){q.x=e.clientX;q.y=e.clientY;const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0){orb.zoom=Math.min(4,Math.max(.3,zoom0*pinch0/d));zoomAt=performance.now()}return}
  if(!dragged&&Math.hypot(e.clientX-q.x0,e.clientY-q.y0)<8)return;dragged=true;if(fl){q.x=e.clientX;q.y=e.clientY;return}
  const w=camera.position.distanceTo(target)*2*Math.tan(camera.fov*Math.PI/360)/innerHeight;
- orb.pan.x-=(e.clientX-q.x)*w;orb.pan.y+=(e.clientY-q.y)*w;if(orb.pan.length()>900)orb.pan.setLength(900);q.x=e.clientX;q.y=e.clientY});
+ orb.pan.x-=(e.clientX-q.x)*w;orb.pan.y+=(e.clientY-q.y)*w;const cap=900*Math.max(1,orb.zoom);if(orb.pan.length()>cap)orb.pan.setLength(cap);q.x=e.clientX;q.y=e.clientY});
 const lift=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch0=0};
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 addEventListener('click',e=>{if(dragged&&e.detail>0){e.stopPropagation();e.preventDefault();dragged=false}},true);
 const zoomBy=f=>{orb.zoom=Math.min(4,Math.max(.3,orb.zoom*f));zoomAt=performance.now()};let zoomAt=0;
-addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(Math.max(-250,Math.min(250,e.deltaY*(e.deltaMode?16:1)))*.004))},{passive:false});
+addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(Math.max(-250,Math.min(250,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)))*.004))},{passive:false});
+// A tap on the sky lands on the nearest star under your finger, even far ones you see when zoomed out.
+canvas.addEventListener('click',e=>{if(fl)return;let best=null,bd=30;
+ for(const n of all){if(n.op<.05)continue;tmp.copy(n.sprite.position).project(camera);if(tmp.z>1)continue;
+  const d=Math.hypot((tmp.x+1)/2*innerWidth-e.clientX,(1-tmp.y)/2*innerHeight-e.clientY);if(d<bd){bd=d;best=n}}
+ if(best&&best!==cur)go(best,false)});
 swapEl.addEventListener('click',e=>{e.stopPropagation();swap(e.detail===0)});
 // Arrows move a highlight to the way out in that direction (off-screen ones wait at the edge); Enter flies there.
 function steer(dx,dy){const a=document.activeElement,from=shown.find(s=>s.b===a)||shown.find(s=>s.role==='c');if(!from)return;let best=null,bs=1e9;
