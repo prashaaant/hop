@@ -17,9 +17,12 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 .node .l{position:absolute;left:50%;top:100%;transform:translateX(-50%);width:max-content;max-width:var(--lw);white-space:normal;text-align:center;line-height:1.2;font-size:var(--fs);color:rgba(243,241,250,.92);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:4px;cursor:inherit}
 .node.c{cursor:default}
 .node.c .l{font-weight:700;color:#fff;font-size:var(--fc);max-width:var(--lc)}
-.node.n .l,.node.p .l{color:rgba(243,241,250,.6);font-size:var(--fo)}
-.node.f .l,.leafview .node.p .l{display:none}
-.node.c.leaf .l{font-size:var(--fa);max-width:var(--lc);line-height:1.15;margin-top:8px}
+.node.f .l{display:none}
+.node.c.leaf .l,.node.c.top .l{font-size:var(--fa);max-width:var(--lc);line-height:1.15;margin-top:6px}
+.node .ar{display:none;position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;line-height:20px;text-align:center;font-size:22px;color:#fff;transform:rotate(var(--ang));text-shadow:0 0 8px #000}
+.node.edge .ar{display:block}
+.node.worm .l,.node.worm .ar{color:#cdbbff}
+.node.edge .l{top:50%;margin:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));color:rgba(243,241,250,.7);font-size:calc(var(--fs) - 1px);max-width:calc(var(--lw) - 20px)}
 .node:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.35)}
 #swap{position:fixed;top:max(6px,calc(env(safe-area-inset-top) - 8px));right:8px;width:34px;height:34px;border-radius:50%;background:none;border:0;color:rgba(243,241,250,.45);font:inherit;font-size:17px;line-height:34px;padding:0;cursor:pointer;outline:none;transition:color .2s,transform .5s}
 #swap:hover,#swap:focus-visible{color:#fff}
@@ -511,20 +514,48 @@ const FAM=[
  {name:'mysteries',k:'rim',c:['#ffc23d','#ffab45','#c98bff','#ffe07a','#ff9a3d']}
 ];
 
-// ---------- topic trees ----------
-const topics=[];
+// ---------- the galaxy: every question, its smaller questions and their phrases ----------
+const topics=[],all=[];
 {const stack=[{k:topics}];
  for(const line of SRC.split('\n')){if(!line.trim())continue;const d=line.match(/^ */)[0].length+1;stack.length=d;const par=stack[d-1];
   const node={n:line.trim(),k:[],d,p:d===1?null:par,i:(par.k||[]).length};
-  node.w=d===1?topics.length%FAM.length:par.w;(par.k).push(node);stack.push(node)}}
+  node.w=d===1?topics.length%FAM.length:par.w;(par.k).push(node);stack.push(node);all.push(node)}}
 
 const seed=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>((h=Math.imul(h^h>>>15,2246822507)^Math.imul(h^h>>>13,3266489909))>>>0)/4294967296};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const UP=V(0,1,0);
-const spread=d=>110*Math.pow(.6,d);   // how far a node's children sit from it (set=0, topic=1, branch=2)
-const size=d=>26*Math.pow(.74,d-1);
-const basis=dir=>{const u=new THREE.Vector3().crossVectors(dir,UP);if(u.lengthSq()<1e-4)u.set(1,0,0);u.normalize();return [u,new THREE.Vector3().crossVectors(u,dir).normalize()]};
-const descend=(n,f)=>{f(n);n.k.forEach(c=>descend(c,f))};
+const mix=(list,r)=>{const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// Questions sit on a loose 6x4 map, joined by roads to their neighbours. Smaller questions sit on the
+// diagonals around each question, so roads and branches never point the same way. Phrases fan outward.
+const COLS=6,ROWS=4,SX=470,SY=410,cell=new Map();
+mix(topics,seed('hop map')).forEach((t,i)=>{const r=seed(t.n),gx=i%COLS,gy=(i/COLS)|0;t.gx=gx;t.gy=gy;cell.set(gx+','+gy,t);
+ t.pos=V((gx-(COLS-1)/2)*SX+(r()-.5)*110,((ROWS-1)/2-gy)*SY+(r()-.5)*90,(r()-.5)*70);
+ const spin=(r()-.5)*.3;
+ t.k.forEach((b,j)=>{const a=Math.PI/4+j*Math.PI/2+spin;b.pos=t.pos.clone().add(V(Math.cos(a)*128,Math.sin(a)*128,(r()-.5)*30));
+  b.k.forEach((l,m)=>{const a2=a+(m-1.5)*.98;l.pos=b.pos.clone().add(V(Math.cos(a2)*96,Math.sin(a2)*96,(r()-.5)*10))})})});
+
+const adj=new Map(all.map(n=>[n,new Set()])),edges=[];
+const link=(a,b,kind,dx=0,dy=0)=>{if(a===b||adj.get(a).has(b))return;adj.get(a).add(b);adj.get(b).add(a);edges.push({a,b,kind,dx,dy})};
+// The map wraps around: off the east edge you come back in from the west, so every question has four roads.
+const step=(t,dx,dy)=>{let x=t.gx,y=t.gy,w=false;for(let i=0;i<COLS+ROWS;i++){x+=dx;y+=dy;if(x>=COLS){x=0;w=true}if(y>=ROWS){y=0;w=true}const n=cell.get(x+','+y);if(n)return [n,w]}return [t,false]};
+for(const t of topics){for(const [dx,dy] of [[1,0],[0,1]]){const [n,w]=step(t,dx,dy);link(t,n,w?'wrap':'road',dx,dy)}
+ t.k.forEach((b,j)=>{link(t,b,'spoke');link(b,t.k[(j+1)%4],'ring');b.k.forEach(l=>link(b,l,'twig'))})}
+// Wormholes: two smaller questions in different corners of the galaxy that share an idea.
+const WORMS=[
+ ['How do we build wonders now?','Which railways are wonders?'],      // Chenab bridge
+ ["What's on the golden record?",'How does a raga set a mood?'],       // Kesarbai Kerkar
+ ['Can a machine understand?','How do engines think?'],                // thinking machines
+ ["What's still missing?",'Which are still unsolved?'],                // Indus script
+ ['Where did the story start?','Which eruptions changed the world?'],  // Santorini
+ ['How does an octopus think?','What is a dream?'],                    // do animals dream?
+ ['How did people sleep before?','What do astronauts wear?'],          // sleeping in space
+ ['What does it do to you?','Why do we sleep at all?'],                // coffee and sleep
+ ['Is any of this real?','Can you control a dream?']];                 // the butterfly dream
+const branch=s=>all.find(x=>x.d===2&&x.n===s);
+for(const [x,y] of WORMS){const a=branch(x),b=branch(y);if(a&&b)link(a,b,'worm');else console.warn('hop: wormhole end not found',x,y)}
+const edgeOf=(a,b)=>edges.find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a)),kindOf=(a,b)=>{const e=edgeOf(a,b);return e&&e.kind};
+const exits=n=>{const s=new Set(adj.get(n));if(n.d===3)n.p.k.forEach(x=>x!==n&&s.add(x));return [...s]};
 
 // ---------- star character textures ----------
 const P2=new Path2D('M50 6C60 32 68 40 94 50C68 60 60 68 50 94C40 68 32 60 6 50C32 40 40 32 50 6Z');
@@ -532,10 +563,11 @@ const shade=(h,f=.7)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*
 const vi=n=>n.d===1?0:(n.i+n.d)%FAM[n.w].c.length;
 const colourOf=n=>{const f=FAM[n.w],v=f.c[vi(n)];return f.k==='rim'?v:v[1]};
 const texCache={};
-function starTex(n,shut){
- const key=n.w+':'+vi(n)+(shut?':z':'');if(texCache[key])return texCache[key];
+// asleep: a star you have not visited yet, dim with its eyes shut. look: -2..2, where its eyes point.
+function starTex(n,shut,asleep,look=0){
+ shut=shut||asleep;const key=n.w+':'+vi(n)+(asleep?':s':shut?':z':':'+look);if(texCache[key])return texCache[key];
  const f=FAM[n.w],v=f.c[vi(n)],cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
- x.translate(128,128);x.rotate(-8*Math.PI/180);x.scale(1.25,1.25);x.translate(-50,-50);x.lineJoin='round';
+ if(asleep){x.globalAlpha=.5;x.filter='saturate(.3)'}x.translate(128,128);x.rotate(-8*Math.PI/180);x.scale(1.25,1.25);x.translate(-50,-50);x.lineJoin='round';
  let eye='#fff';
  if(f.k==='rim'){x.shadowColor=v;x.shadowBlur=36;x.fillStyle='#0d0b22';x.fill(P2);x.lineWidth=7;x.strokeStyle=v;x.stroke(P2);x.shadowBlur=14;x.stroke(P2);x.shadowBlur=0}
  else{const [a,b]=v,g=x.createLinearGradient(0,0,100,100);g.addColorStop(0,a);g.addColorStop(.55,b);g.addColorStop(1,shade(b));
@@ -543,7 +575,7 @@ function starTex(n,shut){
   if(f.k==='scan'){x.save();x.clip(P2);x.fillStyle='rgba(0,50,10,.28)';for(let y=0;y<100;y+=4)x.fillRect(0,y,100,1.5);x.restore()}
   x.save();x.translate(35,30);x.rotate(-38*Math.PI/180);x.fillStyle=`rgba(255,255,255,${f.k==='clay'?.7:.5})`;x.beginPath();x.ellipse(0,0,13,6.5,0,0,7);x.fill();x.restore();
   if(f.k==='clay')eye='#2b2838'}
- x.fillStyle=eye;x.beginPath();if(shut){x.roundRect(37.5,49,10,3.5,1.75);x.roundRect(52.5,49,10,3.5,1.75)}else{x.roundRect(38.5,41,8,16,4);x.roundRect(53.5,41,8,16,4)}x.fill();
+ x.fillStyle=eye;x.beginPath();if(shut){x.roundRect(37.5,49,10,3.5,1.75);x.roundRect(52.5,49,10,3.5,1.75)}else{const ex=look*2.6,ey=Math.abs(look)>1?-1:0;x.roundRect(38.5+ex,41+ey,8,16,4);x.roundRect(53.5+ex,41+ey,8,16,4)}x.fill();
  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return texCache[key]=t;
 }
 const softTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(cv);return t})();
@@ -561,161 +593,137 @@ function starfield(count,rMin,rMax,sz,op,s){const r=seed(s),p=new Float32Array(c
  for(let i=0;i<count;i++){const u=r()*2-1,t=r()*Math.PI*2,q=Math.sqrt(1-u*u),R=rMin+r()*(rMax-rMin);p[i*3]=q*Math.cos(t)*R;p[i*3+1]=u*R;p[i*3+2]=q*Math.sin(t)*R}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
  const pts=new THREE.Points(g,new THREE.PointsMaterial({color:'#fff',size:sz,sizeAttenuation:false,transparent:true,opacity:op,depthWrite:false}));scene.add(pts);return pts}
-const farStars=starfield(4200,1800,3600,1.4,.75,'far');      // follows the camera: an endless sky
-const midStars=[starfield(1400,250,1100,1.1,.5,'midA'),starfield(1400,250,1100,1.1,.5,'midB')]; // passes by as you travel
+const farStars=starfield(4200,1800,3600,1.4,.75,'far');   // follows the camera: an endless sky
+starfield(3200,300,2400,1.1,.45,'mid');                    // fixed in the galaxy: passes by as you travel
 
-const live=new THREE.Group();scene.add(live);
+// Draw order, back to front: haze, the map's faint roads, the lit paths from where you are, the stars.
+const mapGeo=new THREE.BufferGeometry(),mp=[],mc=[],GLOW={road:.26,spoke:.2,ring:.09,twig:.13};
+for(const e of edges){if(e.kind==='worm'||e.kind==='wrap')continue;const g=GLOW[e.kind];mp.push(e.a.pos.x,e.a.pos.y,e.a.pos.z,e.b.pos.x,e.b.pos.y,e.b.pos.z);mc.push(g,g,g,g,g,g)}
+mapGeo.setAttribute('position',new THREE.Float32BufferAttribute(mp,3));mapGeo.setAttribute('color',new THREE.Float32BufferAttribute(mc,3));
+const mapLines=new THREE.LineSegments(mapGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));mapLines.renderOrder=1;scene.add(mapLines);
+for(const t of topics){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(t),transparent:true,opacity:.09,blending:THREE.AdditiveBlending,depthWrite:false}));h.position.copy(t.pos).add(V(0,0,-90));h.scale.setScalar(560);h.renderOrder=0;scene.add(h)}
+
+const UCYL=new THREE.CylinderGeometry(1,1,1,6,1,true),YAX=V(0,1,0);
 const lineMat=new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false});
-const YAX=V(0,1,0);
-function beam(a,b,r){const d=b.clone().sub(a),m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),6,1,true),lineMat);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(YAX,d.normalize());return m}
-const pathMat=new THREE.LineDashedMaterial({color:'#fff',transparent:true,opacity:0,dashSize:2,gapSize:4,depthWrite:false});
-const treeMat=new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false});
-let treeLines=null,haze=[];
+const wormMat=new THREE.MeshBasicMaterial({color:'#c7b4ff',transparent:true,opacity:0,depthWrite:false});
+const live=new THREE.Group();scene.add(live);let beams=[];
+function beam(a,b,worm){const m=new THREE.Mesh(UCYL,worm?wormMat:lineMat);m.renderOrder=2;m.userData={a,b,px:worm?2.4:2};live.add(m);beams.push(m)}
+const trailMat=new THREE.LineDashedMaterial({color:'#fff',transparent:true,opacity:.22,dashSize:3,gapSize:5,depthWrite:false});
+let trailLine=null;
 
-function sprite(n){if(!n.sprite){const m=new THREE.SpriteMaterial({map:starTex(n),transparent:true,depthWrite:false,opacity:0});n.sprite=new THREE.Sprite(m);n.op=0;n.ph=Math.random()*6.28;n.nb=performance.now()+Math.random()*5000}
- n.base=size(n.d)*1.6;if(!n.sprite.parent){scene.add(n.sprite);n.op=0;n.sc=n.base}n.sprite.position.copy(n.pos);return n.sprite}
+const DEPTH=[0,1.3,1,.78];
+const base=n=>[0,34,24,17][n.d];
+for(const n of all){const m=new THREE.SpriteMaterial({map:starTex(n,false,true),transparent:true,depthWrite:false,opacity:0});
+ n.sprite=new THREE.Sprite(m);n.sprite.renderOrder=3;n.sprite.position.copy(n.pos);n.op=0;n.sc=base(n);n.ph=Math.random()*6.28;n.nb=performance.now()+Math.random()*5000;n.look=0;scene.add(n.sprite)}
 
-// ---------- one question a day; the swap button flies you to another ----------
-const mix=(list,r)=>{const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const today=()=>{const order=mix(topics,seed('hop days')),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);return order[day%order.length]};
-let bag=[];
-function nextCentre(){const now=set&&set.k[0];let t;do{if(!bag.length)bag=mix(topics.filter(x=>x!==now),Math.random);t=bag.pop()}while(t===now);return t}
-let set=null,active=new Set(),leaving=new Set();
-function makeSet(list){
- const prev=set;
- const anchor=prev?prev.pos.clone().addScaledVector(prev.dir,760).add(V((Math.random()-.5)*360,(Math.random()-.5)*160,(Math.random()-.5)*360)):V(0,0,0);
- const dir=prev?prev.dir.clone().add(V((Math.random()-.5)*.7,(Math.random()-.5)*.25,(Math.random()-.5)*.7)).normalize():V(0,0,-1);
- dir.y=Math.max(-.3,Math.min(.3,dir.y));dir.normalize();
- const s={n:'topics',d:0,k:list,pos:anchor,dir,p:null,isSet:true};
- for(const t of list)t.p=s;
- place(s);
- // the old set drifts away; the new one fades in
- for(const n of active)leaving.add(n);active=new Set();
- for(const t of list)descend(t,n=>{active.add(n);leaving.delete(n);sprite(n)});
- // faint lines of every branch in this set
- if(treeLines){treeLines.geometry.dispose();scene.remove(treeLines)}
- const pts=[];for(const n of active)if(n.d>1)pts.push(n.p.pos,n.pos);
- treeLines=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),treeMat);scene.add(treeLines);treeMat.opacity=0;
- haze.forEach(h=>{h.material.dispose();scene.remove(h)});haze=list.map(t=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(t),transparent:true,opacity:.1,blending:THREE.AdditiveBlending,depthWrite:false}));h.position.copy(t.pos).addScaledVector(t.dir,60);h.scale.setScalar(260);scene.add(h);return h});
- midStars[(sets++)%2].position.copy(anchor);
- set=s;return s;
-}
-let sets=0;
-// Each node's children fan out ahead of it. On tall screens they stagger into rows so labels never share a line.
+// ---------- where you have been (kept on this device) ----------
+const pathName=n=>{const a=[];for(let q=n;q;q=q.p)a.unshift(q.n);return a.join('/')};
+const seen=new Set();try{for(const s of JSON.parse(localStorage.getItem('hop-seen')||'[]'))seen.add(s)}catch(e){}
+for(const n of all)n.seen=seen.has(pathName(n));
+const isSeen=n=>n.seen;
+function markSeen(n){if(n.seen)return;n.seen=true;const k=pathName(n);seen.add(k);try{localStorage.setItem('hop-seen',JSON.stringify([...seen].slice(-600)))}catch(e){}}
+
+// ---------- views: the map never turns, so up, down, left and right always mean the same thing ----------
 const tall=()=>innerWidth<innerHeight*.9;
-function place(n){if(!n.k.length)return;const D=spread(n.d),[u,v]=basis(n.dir),r=seed(n.n+'#'),k=n.k.length,T=tall();
- const off=n.isSet||n.d===1?Math.PI/4:Math.PI/4+.36,ex=n.isSet?(T?.8:1.2):(T?.9:1.25),ey=n.isSet?(T?1.1:.8):(T?1.6:.78);
- n.k.forEach((c,i)=>{const a=off+i/k*Math.PI*2,rad=D*(n.isSet?.8:n.d===1?(T?1.1:1.5):(T?.9:.75));
-  c.pos=n.pos.clone().addScaledVector(n.dir,n.isSet?0:D*(.6+r()*.15)).addScaledVector(u,Math.cos(a)*rad*ex).addScaledVector(v,Math.sin(a)*rad*ey);
-  c.dir=n.isSet?n.dir.clone():c.pos.clone().sub(n.pos).normalize().lerp(n.dir,.5).normalize();place(c)})}
-let wasTall=null;
-function relayout(){if(!set)return;place(set);for(const n of active)n.sprite.position.copy(n.pos);
- if(treeLines){treeLines.geometry.dispose();const pts=[];for(const n of active)if(n.d>1)pts.push(n.p.pos,n.pos);treeLines.geometry=new THREE.BufferGeometry().setFromPoints(pts)}
- haze.forEach((h,i)=>h.position.copy(set.k[i].pos).addScaledVector(set.k[i].dir,60))}
-
-// ---------- views ----------
 const halfMin=()=>{const hv=BASE_FOV*Math.PI/360;return Math.min(hv,Math.atan(Math.tan(hv)*camera.aspect))};
-function viewOf(n){
- if(!n.k.length){ // a search phrase: stay among its siblings, leaning toward the one you picked
-  const v=viewOf(n.p),lean=n.pos.clone().sub(v.target).multiplyScalar(.12);
-  return {pos:v.pos.clone().lerp(v.target,.12).add(lean),target:v.target.clone().add(lean)};
- }
- const c=new THREE.Vector3();n.k.forEach(k=>c.add(k.pos));c.divideScalar(n.k.length);
- const ax=n.isSet?n.dir.clone():c.clone().sub(n.pos).normalize();
- const tv=Math.tan(BASE_FOV*Math.PI/360),th=tv*camera.aspect,[u,v]=basis(ax);
- let need=0;for(const k of n.k){const o=k.pos.clone().sub(c),x=Math.abs(o.dot(u))+size(k.d)*1.2+Math.min(k.n.length,20)*size(k.d)*.09,y=Math.abs(o.dot(v))+size(k.d)*1.8;need=Math.max(need,x/(th*.86),y/(tv*.74))}
- const dist=Math.max(need,60);
- return {pos:c.clone().addScaledVector(ax,-dist).addScaledVector(v,dist*.06),target:c.clone().addScaledVector(n.pos.clone().sub(c),n.isSet?0:.12)};
-}
+const TILT=.2;
+function viewOf(n){let t,R;
+ if(n.d===1){t=n.pos.clone();R=205}
+ else if(n.d===2){t=n.pos.clone().add(n.pos.clone().sub(n.p.pos).setZ(0).setLength(30));R=tall()?160:138}
+ else{t=n.p.pos.clone().lerp(n.pos,.45);R=122}
+ const d=R/Math.tan(halfMin());return {pos:t.clone().add(V(0,-d*TILT,d)),target:t}}
 
 // ---------- ui ----------
 const ui=document.getElementById('ui'),swapEl=document.getElementById('swap');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pathName=n=>{const a=[];for(let q=n;q&&!q.isSet;q=q.p)a.unshift(q.n);return a.join('/')};
-let cur=null,shown=[],fl=null,view=null,R=new Map();
+let cur=null,shown=[],fl=null,view=null,R=new Map(),trail=[],virt=new Map();
 const target=new THREE.Vector3();
 
-// c: where you are. k: where you can go next. p: one step back. n: the other branches. f: everything else, faint but tappable.
+// c: where you are. k: every way out from here. f: the stars around you, unlabelled but tappable.
 function rebuild(viaKey){
- R=new Map();
- const top=(()=>{let q=cur;while(!q.p.isSet)q=q.p;return q})(),leaf=!cur.k.length,hub=leaf?cur.p:cur;
- descend(top,n=>R.set(n,'f'));
- if(hub.p&&!hub.p.isSet){R.set(hub.p,'n');hub.p.k.forEach(x=>R.set(x,'n'))}
- if(!hub.isSet&&hub!==cur)R.set(hub,'p');else if(cur.p&&!cur.p.isSet)R.set(cur.p,'p');
- hub.k.forEach(x=>R.set(x,'k'));R.set(cur,'c');
- ui.innerHTML='';shown=[];ui.classList.toggle('leafview',leaf);
+ R=new Map();const out=exits(cur);
+ for(const n of all)if(n.pos.distanceTo(cur.pos)<560)R.set(n,'f');
+ for(const n of out)R.set(n,'k');R.set(cur,'c');
+ ui.innerHTML='';shown=[];
  for(const [n,role] of R){
-  const b=document.createElement('button');b.className='node '+role+(role==='c'&&leaf?' leaf':'');
+  const b=document.createElement('button');b.className='node '+role+(role==='c'&&n.d===3?' leaf':'')+(role==='c'&&n.d===1?' top':'');
   if(role==='f')b.tabIndex=-1;
-  b.innerHTML='<span class="l"></span>';b.querySelector('.l').textContent=n.n;
-  b.setAttribute('aria-label',role==='c'?(n.k.length?n.n+', you are here':'Search: '+n.n):role==='p'?'Back to '+n.n:n.n);
+  b.innerHTML='<span class="ar">&#8250;</span><span class="l"></span>';const l=b.querySelector('.l');l.textContent=n.n;
+  b.setAttribute('aria-label',role==='c'?n.n+', you are here':n.n);
   b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;return}go(n,e.detail===0)});
-  ui.appendChild(b);shown.push({n,b});}
+  ui.appendChild(b);shown.push({n,b,l,role,x:0,y:0});}
  requestAnimationFrame(()=>shown.forEach(s=>s.b.classList.add('on')));
- live.children.forEach(c=>c.geometry.dispose());live.clear();
- if(!hub.isSet){const bw=2*viewOf(hub).pos.distanceTo(hub.pos)*2*Math.tan(BASE_FOV*Math.PI/360)/innerHeight;for(const m of hub.k)live.add(beam(hub.pos,m.pos,bw))}
- const chain=[];for(let q=hub;q&&!q.isSet;q=q.p)chain.push(q.pos);
- if(chain.length>1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(chain),pathMat);l.computeLineDistances();live.add(l)}
- lineMat.opacity=0;pathMat.opacity=0;
- if(viaKey){const f=ui.querySelector('.node.k');f&&f.focus({preventScroll:true})}
+ live.clear();beams=[];
+ virt=new Map();for(const n of out){const e=edgeOf(cur,n);if(!e)continue;
+  if(e.kind==='wrap'){const s=e.a===cur?1:-1;virt.set(n,cur.pos.clone().add(V(s*e.dx*SX,-s*e.dy*SY,0)))}   // shown where the road heads, not where it lands
+  else beam(cur,n,e.kind==='worm')}
+ for(const s of shown)if(s.role==='k'&&kindOf(cur,s.n)==='worm')s.b.classList.add('worm');
+ if(trailLine){trailLine.geometry.dispose();scene.remove(trailLine);trailLine=null}
+ if(trail.length>1){trailLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(trail.map(q=>q.pos)),trailMat);trailLine.computeLineDistances();trailLine.renderOrder=1;scene.add(trailLine)}
+ lineMat.opacity=wormMat.opacity=0;
+ if(viaKey){const c=ui.querySelector('.node.c');c&&c.focus({preventScroll:true})}
 }
 
-function sizeFor(v){const big=Math.min(innerWidth,innerHeight)>620,k=innerHeight/(2*Math.tan(BASE_FOV*Math.PI/360)),leaf=!cur.k.length;
- const PX={c:leaf?(big?150:112):(big?130:96),k:big?100:74,p:big?92:70,n:big?76:58,f:big?56:42};
- for(const n of active){const px=PX[R.get(n)];n.want=px?px*v.pos.distanceTo(n.pos)/k:n.base*.8}}
+function sizeFor(v){const big=Math.min(innerWidth,innerHeight)>620,k=innerHeight/(2*Math.tan(BASE_FOV*Math.PI/360));
+ for(const n of all){const r=R.get(n),px=(r==='c'?100:r==='k'?72:46)*DEPTH[n.d]*(big?1.3:1);n.want=px*v.pos.distanceTo(n.pos)/k}}
 
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function fly(to,warp){
  const p0=camera.position.clone(),t0=target.clone();view=to;
  const d=p0.distanceTo(to.pos);
  if(reduce){camera.position.copy(to.pos);target.copy(to.target);fl=null;return}
- const mid=p0.clone().lerp(to.pos,.5).addScaledVector(UP,d*(warp?.08:.05));
- fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3400,Math.max(2200,d*2.4)):Math.min(2600,Math.max(1500,d*9)),warp};
+ const mid=p0.clone().lerp(to.pos,.5).add(V(0,0,Math.min(900,d*(warp?.45:.3))));   // rise out of the map a little, then come down
+ fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3200,Math.max(2000,d*1.6)):Math.min(2200,Math.max(1200,d*5)),warp};
 }
-function go(n,viaKey,warp){if(!n)return;cur=n;
- history.replaceState(null,'',n.isSet||n===today()?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
- rebuild(viaKey);const v=viewOf(n);sizeFor(v);orb.pan.set(0,0,0);orb.zoom=1;fly(v,warp)}
-let lastShuffle=0;
-function shuffle(viaKey){const now=performance.now();if(now-lastShuffle<900)return;lastShuffle=now;
- const t=nextCentre();makeSet([t]);go(t,viaKey,true);swapEl.style.transform='rotate('+(spins+=360)+'deg)'}
-let spins=0;
+const today=()=>{const order=mix(topics,seed('hop days')),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);return order[day%order.length]};
+function go(n,viaKey,warp){if(!n)return;const from=cur;cur=n;markSeen(n);
+ const jump=warp||!from||from.pos.distanceTo(n.pos)>700;if(jump)trail=[];   // the dashed trail only joins nearby steps
+ if(trail[trail.length-1]!==n)trail.push(n);if(trail.length>14)trail.shift();
+ history.replaceState(null,'',n===today()?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
+ rebuild(viaKey);const v=viewOf(n);sizeFor(v);orb.pan.set(0,0,0);orb.zoom=1;
+ fly(v,jump)}
+let bag=[],lastSwap=0,spins=0;
+function swap(viaKey){const now=performance.now();if(now-lastSwap<900)return;lastSwap=now;
+ let top=cur;while(top.p)top=top.p;let t;do{if(!bag.length)bag=mix(topics.filter(x=>x!==top),Math.random);t=bag.pop()}while(t===top);
+ go(t,viaKey,true);swapEl.style.transform='rotate('+(spins+=360)+'deg)'}
 
 // ---------- input ----------
-// Drag anywhere (stars too) to slide across the sky like a map; wheel or pinch to zoom. A tap still hops.
+// Drag anywhere (stars too) to slide across the map; wheel or pinch to zoom. A tap still hops.
 const orb={pan:new THREE.Vector3(),zoom:1},ptr=new Map();let dragged=false,pinch0=0,zoom0=1;
+const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();
 addEventListener('pointerdown',e=>{if(e.isPrimary)ptr.clear();ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});if(ptr.size===1)dragged=false;
  if(ptr.size===2){const [a,b]=[...ptr.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);zoom0=orb.zoom;dragged=true}});
 addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(!q)return;
- if(ptr.size===2){q.x=e.clientX;q.y=e.clientY;const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0)orb.zoom=Math.min(2.2,Math.max(.45,zoom0*pinch0/d));return}
+ if(ptr.size===2){q.x=e.clientX;q.y=e.clientY;const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0)orb.zoom=Math.min(3,Math.max(.45,zoom0*pinch0/d));return}
  if(!dragged&&Math.hypot(e.clientX-q.x0,e.clientY-q.y0)<8)return;dragged=true;if(fl){q.x=e.clientX;q.y=e.clientY;return}
- const w=camera.position.distanceTo(target)*2*Math.tan(camera.fov*Math.PI/360)/innerHeight;camera.updateMatrixWorld();
- tmp.setFromMatrixColumn(camera.matrixWorld,0);tmp2.setFromMatrixColumn(camera.matrixWorld,1);
- orb.pan.addScaledVector(tmp,-(e.clientX-q.x)*w).addScaledVector(tmp2,(e.clientY-q.y)*w);
- if(orb.pan.length()>260)orb.pan.setLength(260);q.x=e.clientX;q.y=e.clientY});
+ const w=camera.position.distanceTo(target)*2*Math.tan(camera.fov*Math.PI/360)/innerHeight;
+ orb.pan.x-=(e.clientX-q.x)*w;orb.pan.y+=(e.clientY-q.y)*w;if(orb.pan.length()>900)orb.pan.setLength(900);q.x=e.clientX;q.y=e.clientY});
 const lift=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch0=0};
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 addEventListener('click',e=>{if(dragged&&e.detail>0){e.stopPropagation();e.preventDefault();dragged=false}},true);
-addEventListener('wheel',e=>{e.preventDefault();orb.zoom=Math.min(2.2,Math.max(.45,orb.zoom*Math.exp(e.deltaY*.0012)))},{passive:false});
-swapEl.addEventListener('click',e=>{e.stopPropagation();shuffle(e.detail===0)});
+addEventListener('wheel',e=>{e.preventDefault();orb.zoom=Math.min(3,Math.max(.45,orb.zoom*Math.exp(e.deltaY*.0012)))},{passive:false});
+swapEl.addEventListener('click',e=>{e.stopPropagation();swap(e.detail===0)});
+// Arrows move a highlight to the way out in that direction (off-screen ones wait at the edge); Enter flies there.
+function steer(dx,dy){const a=document.activeElement,from=shown.find(s=>s.b===a)||shown.find(s=>s.role==='c');if(!from)return;let best=null,bs=1e9;
+ for(const s of shown){if(s===from||(s.role!=='k'&&s.role!=='c'))continue;const vx=s.x-from.x,vy=s.y-from.y,al=vx*dx+vy*dy;if(al<6)continue;
+  const sc=al+Math.abs(vx*dy-vy*dx)*2.2;if(sc<bs){bs=sc;best=s}}
+ best&&best.b.focus({preventScroll:true})}
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'||e.key==='Backspace'){if(cur.p&&!cur.p.isSet){e.preventDefault();go(cur.p,true)}return}
+ if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
- if(e.key==='r'||e.key==='R'||e.key==='n'||e.key==='N'){shuffle(true);return}
- if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
- const list=[...ui.querySelectorAll('.node.k')];if(!list.length)return;const i=list.indexOf(document.activeElement);
- const step=(e.key==='ArrowLeft'||e.key==='ArrowUp')?-1:1;list[(i<0?0:i+step+list.length)%list.length].focus({preventScroll:true});
+ if(e.key==='r'||e.key==='R'||e.key==='n'||e.key==='N'){swap(true);return}
+ const D={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!D)return;e.preventDefault();if(!fl)steer(D[0],D[1]);
 });
 function resize(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();
- const big=Math.min(W,H)>620;const st=document.body.style;st.setProperty('--fs',(big?17:14)+'px');st.setProperty('--fc',(big?24:18)+'px');st.setProperty('--ft',(big?22:16)+'px');st.setProperty('--fa',(big?32:21)+'px');st.setProperty('--fo',(big?14:12)+'px');st.setProperty('--lw',(big?280:150)+'px');st.setProperty('--lc',(big?560:Math.min(320,W*.8))+'px');
- const flip=wasTall!==null&&wasTall!==tall();if(flip)relayout();wasTall=tall();
- if(view&&cur){if(flip&&!fl)rebuild(false);const nv=viewOf(cur);sizeFor(nv);view=nv;if(!fl){camera.position.copy(nv.pos);target.copy(nv.target)}}}
+ const big=Math.min(W,H)>620;const st=document.body.style;st.setProperty('--fs',(big?16:12)+'px');st.setProperty('--fc',(big?24:17)+'px');st.setProperty('--fa',(big?30:20)+'px');st.setProperty('--lw',(big?240:120)+'px');st.setProperty('--lc',(big?520:Math.min(300,W*.78))+'px');
+ if(view&&cur){const nv=viewOf(cur);sizeFor(nv);view=nv;if(!fl){camera.position.copy(nv.pos);target.copy(nv.target)}}}
 addEventListener('resize',resize);
 function fromHash(){let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch(e){}if(!want)return null;
  const parts=want.split('/');let n=topics.find(t=>t.n===parts[0]);for(let i=1;n&&i<parts.length;i++)n=n.k.find(c=>c.n===parts[i]);return n||null}
-addEventListener('hashchange',()=>{const n=fromHash();if(!n||n===cur)return;let t=n;while(t.p&&!t.p.isSet)t=t.p;if(!active.has(t))makeSet([t]);go(n,false,true)});
+addEventListener('hashchange',()=>{const n=fromHash();if(n&&n!==cur)go(n,false)});
 
 // ---------- loop ----------
-const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();let last=0,dt=1/60,speed=0;
+let last=0,dt=1/60,speed=0;
 // Dust fixed in space around you: it drifts past as you travel, so you feel yourself move, not the sky.
 const DN=700,DS=260,dustBase=new Float32Array(DN*3),dustGeo=new THREE.BufferGeometry();
 {const r=seed('dust');for(let i=0;i<DN*3;i++)dustBase[i]=(r()-.5)*DS}
@@ -726,41 +734,57 @@ function dustMove(){const a=dustGeo.attributes.position.array,c=camera.position,
  for(let i=0;i<DN*3;i++){const o=cc[i%3];let v=(dustBase[i]-o)%DS;v=(v+DS*1.5)%DS-DS/2;a[i]=o+v}
  dustGeo.attributes.position.needsUpdate=true;dustMat.opacity+=((.3+speed*.5)-dustMat.opacity)*L(.1)}
 const L=r=>1-Math.pow(1-r,dt*60);
+const sp=new THREE.Vector3();
 function tick(now){
  requestAnimationFrame(tick);dt=Math.min(.25,last?(now-last)/1000:1/60);last=now;
  if(fl){const t=Math.min(1,(now-fl.start)/fl.dur),e=ease(t),u=1-e;
   camera.position.set(0,0,0).addScaledVector(fl.p0,u*u).addScaledVector(fl.c,2*u*e).addScaledVector(view.pos,e*e);
-  target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*2)));
-  camera.fov=BASE_FOV+(fl.warp?18:5)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
+  target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.6)));
+  camera.fov=BASE_FOV+(fl.warp?16:5)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
   speed=Math.sin(Math.PI*t);
   if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1}}
- else if(view){speed=0;const aim=view.target.clone().add(orb.pan),off=view.pos.clone().sub(view.target),f=reduce?0:off.length()*.014;
+ else if(view){speed=0;const aim=view.target.clone().add(orb.pan),off=view.pos.clone().sub(view.target),f=reduce?0:off.length()*.012;
   const want=aim.clone().addScaledVector(off,orb.zoom),k=L(ptr.size?.35:.06);
-  want.x+=Math.sin(now/4100)*f;want.y+=Math.sin(now/2900)*f*.6;want.z+=Math.cos(now/5300)*f;camera.position.lerp(want,k);target.lerp(aim,ptr.size?k:L(.08))}
+  want.x+=Math.sin(now/4100)*f;want.y+=Math.sin(now/2900)*f*.6;want.z+=Math.cos(now/5300)*f*.5;camera.position.lerp(want,k);target.lerp(aim,ptr.size?k:L(.08))}
  dustMove();
- camera.lookAt(target);farStars.position.copy(camera.position);
- const settled=!fl;lineMat.opacity+=((settled?.75:.15)-lineMat.opacity)*L(.06);pathMat.opacity+=((settled?.3:.1)-pathMat.opacity)*L(.06);treeMat.opacity+=((cur&&cur.isSet?.05:.04)-treeMat.opacity)*L(.04);
- const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),kpx=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))*.56;
- for(const n of active){const r=R.get(n);let to=r==='c'||r==='k'?1:r==='p'?.8:r==='n'?.6:r==='f'?.4:0;
-  if(r!=='c'&&r!=='k'){const px=n.sc*kpx/Math.max(1,camera.position.distanceTo(n.pos));if(px>150)to*=Math.max(0,1-(px-150)/60)}
-  n.op+=(to-n.op)*lo;n.sc+=((n.want||n.base)-n.sc)*ls;n.bump=(n.bump||0)*lb;n.sprite.material.opacity=n.op;
-  const live=!reduce&&n.op>.05;n.sprite.position.copy(n.pos);if(live)n.sprite.position.y+=Math.sin(now/1500+n.ph)*n.sc*.05+Math.sin(n.bump*Math.PI)*n.sc*.12;
-  n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.14+(live?Math.sin(now/1200+n.ph)*.025:0)));
-  if(now>n.nb){n.be=now+140;n.nb=now+2500+Math.random()*5500}const shut=now<n.be;if(shut!==!!n.shut){n.shut=shut;n.sprite.material.map=starTex(n,shut)}}
- for(const n of leaving){n.op+=(0-n.op)*lo;n.sprite.material.opacity=n.op;if(n.op<.01){scene.remove(n.sprite);leaving.delete(n)}}
+ camera.lookAt(target);farStars.position.copy(camera.position);camera.updateMatrixWorld();
+ const settled=!fl;lineMat.opacity+=((settled?.8:.2)-lineMat.opacity)*L(.06);wormMat.opacity+=((settled?.85:.2)-wormMat.opacity)*L(.06);
+ const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),H=innerHeight,W=innerWidth,kp=H/(2*Math.tan(camera.fov*Math.PI/360));
+ tmp2.copy(cur.sprite.position).project(camera);const cx=tmp2.x;
+ for(const n of all){const r=R.get(n),awake=r==='c'||r==='k'||isSeen(n);
+  const dist=Math.max(1,camera.position.distanceTo(n.pos));let to=r==='c'||r==='k'?1:awake?.8:.6;
+  const px=n.sc*kp*.56/dist;if(r!=='c'&&px>150)to*=Math.max(0,1-(px-150)/60);
+  n.op+=(to-n.op)*lo;n.sc+=((n.want||base(n))-n.sc)*ls;n.bump=(n.bump||0)*lb;n.sprite.material.opacity=n.op;
+  const alive=!reduce&&n.op>.05&&awake;n.sprite.position.copy(n.pos);if(alive)n.sprite.position.y+=Math.sin(now/1500+n.ph)*n.sc*.05+Math.sin(n.bump*Math.PI)*n.sc*.12;
+  n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.14+(alive?Math.sin(now/1200+n.ph)*.025:0)));
+  if(now>n.nb){n.be=now+140;n.nb=now+2500+Math.random()*5500}const shut=now<n.be;
+  // eyes turn toward the star you are on
+  let look=0;if(awake&&n!==cur&&px>3){sp.copy(n.pos).project(camera);const g=(cx-sp.x)*W/2/Math.max(30,px*2);look=Math.abs(g-n.look)>.7?Math.max(-2,Math.min(2,Math.round(g))):n.look}
+  const key=(awake?'':'s')+(shut?'z':look);if(key!==n.key){n.key=key;n.look=look;n.sprite.material.map=starTex(n,shut,!awake,look)}}
+ // lit paths follow the bobbing stars and stop at their edges, at a steady width on screen
+ const tf=2*Math.tan(camera.fov*Math.PI/360)/H;
+ for(const m of beams){const {a,b,px}=m.userData,pa=a.sprite.position,pb=b.sprite.position;
+  tmp.subVectors(pb,pa);const d=tmp.length()||1,ra=a.sc*.3,rb=b.sc*.3,len=d-ra-rb;m.visible=len>0;if(!m.visible)continue;tmp.divideScalar(d);
+  m.position.copy(pa).addScaledVector(tmp,ra+len/2);m.quaternion.setFromUnitVectors(YAX,tmp);const w=px*camera.position.distanceTo(m.position)*tf/2;m.scale.set(w,len,w)}
  renderer.render(scene,camera);
- const H=innerHeight,W=innerWidth,k=H/(2*Math.tan(camera.fov*Math.PI/360));
- for(const s of shown){tmp.copy(s.n.sprite.position).project(camera);const behind=tmp.z>1;
-  const px=Math.max(28,s.n.sc*.56*k/Math.max(1,camera.position.distanceTo(s.n.pos)));
-  s.b.style.width=s.b.style.height=px+'px';s.b.style.transform=`translate(${(tmp.x+1)/2*W-px/2}px,${(1-tmp.y)/2*H-px/2}px)`;s.b.style.visibility=behind?'hidden':'visible'}
+ // labels; a way out that is off screen waits at the edge, pointing toward it
+ const mx=24,mt=52,mb=30;
+ for(const s of shown){tmp.copy(virt.get(s.n)||s.n.sprite.position).project(camera);const behind=tmp.z>1;
+  let x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(behind){x=W-x;y=H-y}
+  const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
+  const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mb,edge=off&&s.role==='k'&&!fl;
+  if(edge){const ux=x-W/2,uy=y-H/2,f=Math.min((W/2-mx)/Math.max(1e-3,Math.abs(ux)),(uy<0?H/2-mt:H/2-mb)/Math.max(1e-3,Math.abs(uy)));x=W/2+ux*f;y=H/2+uy*f;
+   const L2=Math.hypot(ux,uy)||1;if(!s.lw){s.b.classList.add('edge');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight}const lw=s.lw,lh=s.lh;
+   s.b.style.setProperty('--dx',(-ux/L2*(lw/2+20))+'px');s.b.style.setProperty('--dy',(-uy/L2*(lh/2+20))+'px');s.b.style.setProperty('--ang',Math.atan2(uy,ux)+'rad')}
+  s.b.classList.toggle('edge',edge);
+  const sz=edge?28:px;s.x=x;s.y=y;
+  s.b.style.width=s.b.style.height=sz+'px';s.b.style.transform=`translate(${x-sz/2}px,${y-sz/2}px)`;s.b.style.visibility=off&&!edge?'hidden':'visible'}
 }
 
 // ---------- start: today's question, or the spot in the link ----------
 resize();
-{const n=fromHash();let t=n;while(t&&t.p&&!t.p.isSet)t=t.p;t=t||today();
- const s=makeSet([t]);
- const v0=viewOf(t);camera.position.copy(v0.pos).addScaledVector(s.dir,-700).add(V(0,90,0));target.copy(v0.target).addScaledVector(s.dir,-200);
- go(n||t,false,true);}
+{const n=fromHash()||today(),v0=viewOf(n);camera.position.copy(v0.pos).add(V(0,-200,1100));target.copy(v0.target);
+ go(n,false,true);}
 requestAnimationFrame(tick);
 </script>
 </body>
