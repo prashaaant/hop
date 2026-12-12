@@ -619,8 +619,9 @@ for(const n of all){const m=new THREE.SpriteMaterial({map:starTex(n,false,true),
 // ---------- where you have been (kept on this device) ----------
 const pathName=n=>{const a=[];for(let q=n;q;q=q.p)a.unshift(q.n);return a.join('/')};
 const seen=new Set();try{for(const s of JSON.parse(localStorage.getItem('hop-seen')||'[]'))seen.add(s)}catch(e){}
-const isSeen=n=>seen.has(pathName(n));
-function markSeen(n){const k=pathName(n);if(seen.has(k))return;seen.add(k);try{localStorage.setItem('hop-seen',JSON.stringify([...seen].slice(-600)))}catch(e){}}
+for(const n of all)n.seen=seen.has(pathName(n));
+const isSeen=n=>n.seen;
+function markSeen(n){if(n.seen)return;n.seen=true;const k=pathName(n);seen.add(k);try{localStorage.setItem('hop-seen',JSON.stringify([...seen].slice(-600)))}catch(e){}}
 
 // ---------- views: the map never turns, so up, down, left and right always mean the same thing ----------
 const tall=()=>innerWidth<innerHeight*.9;
@@ -676,10 +677,11 @@ function fly(to,warp){
 }
 const today=()=>{const order=mix(topics,seed('hop days')),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);return order[day%order.length]};
 function go(n,viaKey,warp){if(!n)return;const from=cur;cur=n;markSeen(n);
+ const jump=warp||!from||from.pos.distanceTo(n.pos)>700;if(jump)trail=[];   // the dashed trail only joins nearby steps
  if(trail[trail.length-1]!==n)trail.push(n);if(trail.length>14)trail.shift();
  history.replaceState(null,'',n===today()?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
  rebuild(viaKey);const v=viewOf(n);sizeFor(v);orb.pan.set(0,0,0);orb.zoom=1;
- fly(v,warp||(from&&from.pos.distanceTo(n.pos)>700))}
+ fly(v,jump)}
 let bag=[],lastSwap=0,spins=0;
 function swap(viaKey){const now=performance.now();if(now-lastSwap<900)return;lastSwap=now;
  let top=cur;while(top.p)top=top.p;let t;do{if(!bag.length)bag=mix(topics.filter(x=>x!==top),Math.random);t=bag.pop()}while(t===top);
@@ -710,7 +712,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='r'||e.key==='R'||e.key==='n'||e.key==='N'){swap(true);return}
- const D={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!D)return;e.preventDefault();steer(D[0],D[1]);
+ const D={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!D)return;e.preventDefault();if(!fl)steer(D[0],D[1]);
 });
 function resize(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();
  const big=Math.min(W,H)>620;const st=document.body.style;st.setProperty('--fs',(big?16:12)+'px');st.setProperty('--fc',(big?24:17)+'px');st.setProperty('--fa',(big?30:20)+'px');st.setProperty('--lw',(big?240:120)+'px');st.setProperty('--lc',(big?520:Math.min(300,W*.78))+'px');
@@ -772,7 +774,7 @@ function tick(now){
   const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
   const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mb,edge=off&&s.role==='k'&&!fl;
   if(edge){const ux=x-W/2,uy=y-H/2,f=Math.min((W/2-mx)/Math.max(1e-3,Math.abs(ux)),(uy<0?H/2-mt:H/2-mb)/Math.max(1e-3,Math.abs(uy)));x=W/2+ux*f;y=H/2+uy*f;
-   const L2=Math.hypot(ux,uy)||1,lw=s.l.offsetWidth,lh=s.l.offsetHeight;
+   const L2=Math.hypot(ux,uy)||1;if(!s.lw){s.b.classList.add('edge');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight}const lw=s.lw,lh=s.lh;
    s.b.style.setProperty('--dx',(-ux/L2*(lw/2+20))+'px');s.b.style.setProperty('--dy',(-uy/L2*(lh/2+20))+'px');s.b.style.setProperty('--ang',Math.atan2(uy,ux)+'rad')}
   s.b.classList.toggle('edge',edge);
   const sz=edge?28:px;s.x=x;s.y=y;
