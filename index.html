@@ -14,13 +14,16 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 #ui{position:fixed;inset:0;pointer-events:none}
 .node{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;outline:none;border-radius:50%;opacity:0;transition:opacity .5s}
 .node.on{opacity:1}
-.node .l{position:absolute;left:50%;top:100%;transform:translateX(-50%);width:max-content;max-width:var(--lw);white-space:normal;text-align:center;line-height:1.2;font-size:var(--fs);color:rgba(243,241,250,.92);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:4px;cursor:inherit}
+.node .l{position:absolute;left:50%;top:100%;transform:translateX(calc(-50% + var(--sx,0px)));width:max-content;max-width:var(--lw);white-space:normal;text-align:center;line-height:1.2;font-size:var(--fs);color:rgba(243,241,250,.92);text-shadow:0 1px 10px #000,0 0 3px #000,0 0 1px #000;margin-top:4px;cursor:inherit}
 .node.c{cursor:default}
 .node.c .l{font-weight:700;color:#fff;font-size:var(--fc);max-width:var(--lc)}
 .node.f .l,.far .node:not(.c) .l{display:none}
 .node.c.leaf .l,.node.c.top .l{font-size:var(--fa);max-width:var(--lc);line-height:1.15;margin-top:6px}
 .node .ar{display:none;position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;line-height:20px;text-align:center;font-size:22px;color:#fff;transform:rotate(var(--ang));text-shadow:0 0 8px #000}
-.node.edge .ar{display:block}
+.node.edge .ar{display:block;color:var(--hue,#fff)}
+.node.c.leaf{cursor:pointer}
+.node.worm .ar{color:#cdbbff}
+.node.c.leaf .l::after{content:'\25B6';display:inline-block;margin-left:.45em;font-size:.6em;vertical-align:.25em;color:#ff5a5a;text-shadow:0 0 10px rgba(255,60,60,.8)}
 .node.worm .l,.node.worm .ar{color:#cdbbff}
 .node.edge .l{top:50%;margin:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));color:rgba(243,241,250,.7);font-size:calc(var(--fs) - 1px);max-width:calc(var(--lw) - 20px)}
 .node:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.35)}
@@ -657,18 +660,26 @@ const farStars=starfield(4200,1800,3600,1.4,.75,'far');   // follows the camera:
 starfield(3200,300,2400,1.1,.45,'mid');                    // fixed in the galaxy: passes by as you travel
 
 // Draw order, back to front: haze, the map's faint roads, the lit paths from where you are, the stars.
-const mapGeo=new THREE.BufferGeometry(),mp=[],mc=[],GLOW={road:.26,spoke:.2,ring:.09,twig:.13,bridge:.11};
-for(const e of edges){if(e.kind==='worm'||e.kind==='wrap'||e.kind==='echo')continue;const g=GLOW[e.kind];mp.push(e.a.pos.x,e.a.pos.y,e.a.pos.z,e.b.pos.x,e.b.pos.y,e.b.pos.z);mc.push(g,g,g,g,g,g)}
-mapGeo.setAttribute('position',new THREE.Float32BufferAttribute(mp,3));mapGeo.setAttribute('color',new THREE.Float32BufferAttribute(mc,3));
+const mapGeo=new THREE.BufferGeometry(),mp=[],GLOW={road:.11,spoke:.09,ring:.04,twig:.055,bridge:.04};
+const mapEdges=edges.filter(e=>GLOW[e.kind]);for(const e of mapEdges)mp.push(e.a.pos.x,e.a.pos.y,e.a.pos.z,e.b.pos.x,e.b.pos.y,e.b.pos.z);
+const mcol=new Float32Array(mapEdges.length*6);
+mapGeo.setAttribute('position',new THREE.Float32BufferAttribute(mp,3));mapGeo.setAttribute('color',new THREE.BufferAttribute(mcol,3));
 const mapLines=new THREE.LineSegments(mapGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));mapLines.renderOrder=1;scene.add(mapLines);
 for(const t of topics){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(t),transparent:true,opacity:.09,blending:THREE.AdditiveBlending,depthWrite:false}));h.position.copy(t.pos).add(V(0,0,-90));h.scale.setScalar(560);h.renderOrder=0;scene.add(h)}
 
-const UCYL=new THREE.CylinderGeometry(1,1,1,6,1,true),YAX=V(0,1,0);
-const lineMat=new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false});
-const wormMat=new THREE.MeshBasicMaterial({color:'#c7b4ff',transparent:true,opacity:0,depthWrite:false});
+const UCYL=new THREE.CylinderGeometry(1,1,1,6,8,true),YAX=V(0,1,0);
+// a way out is a soft trail: bright where you stand, fading toward where it leads
+{const pa=UCYL.attributes.position,c=[];for(let i=0;i<pa.count;i++){const k=Math.pow(.5-pa.getY(i),1.6)*.92;c.push(1-k,1-k,1-k)}UCYL.setAttribute('color',new THREE.Float32BufferAttribute(c,3))}
+// the little burst when you land on a star
+const ringTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.strokeStyle='#fff';x.lineWidth=5;x.shadowColor='#fff';x.shadowBlur=10;x.beginPath();x.arc(64,64,52,0,7);x.stroke();return new THREE.CanvasTexture(cv)})();
+const fx=m=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:m,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));s.renderOrder=4;s.visible=false;scene.add(s);return s};
+const ringS=fx(ringTex),sparks=Array.from({length:8},()=>fx(softTex));let juice=0;
 const live=new THREE.Group();scene.add(live);let beams=[];
-function beam(a,b,worm){const m=new THREE.Mesh(UCYL,worm?wormMat:lineMat);m.renderOrder=2;m.userData={a,b,px:worm?2.4:2};live.add(m);beams.push(m)}
-const trailMat=new THREE.LineDashedMaterial({color:'#fff',transparent:true,opacity:.22,dashSize:3,gapSize:5,depthWrite:false});
+let hot=null;   // the way out you are pointing at, by hover or arrow keys
+function beam(a,b,worm){const c=new THREE.Color(worm?'#b9a2ff':colourOf(b)).lerp(new THREE.Color('#fff'),worm?.1:.35);
+ const m=new THREE.Mesh(UCYL,new THREE.MeshBasicMaterial({color:c,vertexColors:true,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+ m.renderOrder=2;m.userData={a,b};live.add(m);beams.push(m)}
+const trailMat=new THREE.LineDashedMaterial({color:'#fff',transparent:true,opacity:.14,dashSize:3,gapSize:5,depthWrite:false});
 let trailLine=null;
 
 const DEPTH=[0,1.3,1,.78];
@@ -681,6 +692,19 @@ const pathName=n=>{const a=[];for(let q=n;q;q=q.p)a.unshift(q.n);return a.join('
 const seen=new Set();try{for(const s of JSON.parse(localStorage.getItem('hop-seen')||'[]'))seen.add(s)}catch(e){}
 for(const n of all)n.seen=seen.has(pathName(n));
 const isSeen=n=>n.seen;
+// Roads you have walked stay lit in their cluster's colour; a cluster you have fully explored glows as a constellation.
+const walked=new Set();try{for(const s of JSON.parse(localStorage.getItem('hop-walked')||'[]'))walked.add(s)}catch(e){}
+const ekey=e=>pathName(e.a)+'|'+pathName(e.b),hueCache=new Map(),hueOf=t=>{if(!hueCache.has(t))hueCache.set(t,new THREE.Color(colourOf(t)));return hueCache.get(t)};
+function walk(a,b){const e=edgeOf(a,b);if(!e)return;const k=ekey(e);if(walked.has(k))return;walked.add(k);try{localStorage.setItem('hop-walked',JSON.stringify([...walked].slice(-800)))}catch(err){}}
+function paintMap(){const done=new Map();for(const t of topics){let all1=t.seen;for(const b of t.k){all1=all1&&b.seen;for(const l of b.k)all1=all1&&l.seen}done.set(t,all1)}
+ const ex=new Set(exits(cur));
+ mapEdges.forEach((e,i)=>{if((e.a===cur&&ex.has(e.b))||(e.b===cur&&ex.has(e.a))){mcol.fill(0,i*6,i*6+6);return}
+  const ta=topOf(e.a),d=Math.hypot((e.a.pos.x+e.b.pos.x)/2-cur.pos.x,(e.a.pos.y+e.b.pos.y)/2-cur.pos.y);
+  const f=Math.max(.35,Math.min(1.3,1.3-(d-260)/800));   // a little clearer near you, a whisper further out
+  let r,g,b;if(walked.has(ekey(e))){const h=hueOf(ta);r=h.r*.42;g=h.g*.42;b=h.b*.42}
+  else if(done.get(ta)&&ta===topOf(e.b)){const h=hueOf(ta);r=h.r*.22*f;g=h.g*.22*f;b=h.b*.22*f}
+  else r=g=b=GLOW[e.kind]*f;
+  mcol.set([r,g,b,r,g,b],i*6)});mapGeo.attributes.color.needsUpdate=true}
 function markSeen(n){if(n.seen)return;n.seen=true;const k=pathName(n);seen.add(k);try{localStorage.setItem('hop-seen',JSON.stringify([...seen].slice(-600)))}catch(e){}}
 
 // ---------- views: the map never turns, so up, down, left and right always mean the same thing ----------
@@ -709,18 +733,18 @@ function rebuild(viaKey){
   const b=document.createElement('button');b.className='node '+role+(role==='c'&&n.d===3?' leaf':'')+(role==='c'&&n.d===1?' top':'');
   if(role==='f')b.tabIndex=-1;
   b.innerHTML='<span class="ar">&#8250;</span><span class="l"></span>';const l=b.querySelector('.l');l.textContent=n.n;
-  b.setAttribute('aria-label',role==='c'?n.n+', you are here':n.n);
-  b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;return}go(n,e.detail===0)});
+  b.setAttribute('aria-label',role==='c'?(n.d===3?'Search YouTube for '+n.n:n.n+', you are here'):n.n);
+  b.addEventListener('click',e=>{e.stopPropagation();if(role==='c'){n.bump=1;if(n.d===3)watch(n);return}go(n,e.detail===0)});
   ui.appendChild(b);shown.push({n,b,l,role,x:0,y:0});}
  requestAnimationFrame(()=>shown.forEach(s=>s.b.classList.add('on')));
- live.clear();beams=[];
+ for(const m of beams)m.material.dispose();live.clear();beams=[];hot=null;
  virt=new Map();for(const n of out){const e=edgeOf(cur,n);if(!e)continue;
   if(e.kind==='wrap'){const s=e.a===cur?1:-1;virt.set(n,cur.pos.clone().add(V(s*e.dx*SX,-s*e.dy*SY,0)))}   // shown where the road heads, not where it lands
   else beam(cur,n,e.kind==='worm'||e.kind==='echo')}
- for(const s of shown){const k=s.role==='k'&&kindOf(cur,s.n);if(k==='worm'||k==='echo')s.b.classList.add('worm')}
+ for(const s of shown)if(s.role==='k'){const on=()=>{hot=s.n},offf=()=>{if(hot===s.n)hot=null};s.b.addEventListener('pointerenter',on);s.b.addEventListener('focus',on);s.b.addEventListener('pointerleave',offf);s.b.addEventListener('blur',offf)}
+ for(const s of shown){const k=s.role==='k'&&kindOf(cur,s.n);if(k==='worm'||k==='echo')s.b.classList.add('worm');s.b.style.setProperty('--hue',colourOf(s.n))}
  if(trailLine){trailLine.geometry.dispose();scene.remove(trailLine);trailLine=null}
  if(trail.length>1){trailLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(trail.map(q=>q.pos)),trailMat);trailLine.computeLineDistances();trailLine.renderOrder=1;scene.add(trailLine)}
- lineMat.opacity=wormMat.opacity=0;
  if(viaKey){const c=ui.querySelector('.node.c');c&&c.focus({preventScroll:true})}
 }
 
@@ -735,23 +759,27 @@ function fly(to,warp){
  const mid=p0.clone().lerp(to.pos,.5).add(V(0,0,Math.min(900,d*(warp?.45:.3))));   // rise out of the map a little, then come down
  fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3200,Math.max(2000,d*1.6)):Math.min(2200,Math.max(1200,d*5)),warp};
 }
+// The way out: a plain YouTube search link works on every phone and browser (and opens the app where it can).
+function watch(n){window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(n.n),'_blank','noopener')}
 const today=()=>{const order=mix(topics,seed('hop days')),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);return order[day%order.length]};
-function go(n,viaKey,warp){if(!n)return;const from=cur;cur=n;markSeen(n);
+function go(n,viaKey,warp){if(!n)return;const from=cur;cur=n;markSeen(n);if(from)walk(from,n);
  const jump=warp||!from||from.pos.distanceTo(n.pos)>700;if(jump)trail=[];   // the dashed trail only joins nearby steps
  if(trail[trail.length-1]!==n)trail.push(n);if(trail.length>14)trail.shift();
  history.replaceState(null,'',n===today()?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
- rebuild(viaKey);const v=viewOf(n);sizeFor(v);orb.pan.set(0,0,0);orb.zoom=1;
+ rebuild(viaKey);paintMap();const v=viewOf(n);sizeFor(v);orb.pan.set(0,0,0);orb.zoom=1;
  fly(v,jump)}
 let bag=[],lastSwap=0,spins=0;
 function swap(viaKey){const now=performance.now();if(now-lastSwap<900)return;lastSwap=now;
  let top=cur;while(top.p)top=top.p;let t;do{if(!bag.length)bag=mix(topics.filter(x=>x!==top),Math.random);t=bag.pop()}while(t===top);
+ const b=t.k[(Math.random()*t.k.length)|0];ride=[b,b.k[(Math.random()*b.k.length)|0]];   // like a balloon ride: it lands you on something to watch
  go(t,viaKey,true);swapEl.style.transform='rotate('+(spins+=360)+'deg)'}
+let ride=[],rideAt=0;
 
 // ---------- input ----------
 // Drag anywhere (stars too) to slide across the map; wheel or pinch to zoom. A tap still hops.
 const orb={pan:new THREE.Vector3(),zoom:1},ptr=new Map();let dragged=false,pinch0=0,zoom0=1;
 const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();
-addEventListener('pointerdown',e=>{if(e.isPrimary)ptr.clear();ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});if(ptr.size===1)dragged=false;
+addEventListener('pointerdown',e=>{if(e.target!==swapEl){ride=[];rideAt=0}if(e.isPrimary)ptr.clear();ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});if(ptr.size===1)dragged=false;
  if(ptr.size===2){const [a,b]=[...ptr.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);zoom0=orb.zoom;dragged=true}});
 addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(!q)return;
  if(ptr.size===2){q.x=e.clientX;q.y=e.clientY;const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0){orb.zoom=Math.min(4,Math.max(.3,zoom0*pinch0/d));zoomAt=performance.now()}return}
@@ -774,7 +802,7 @@ function steer(dx,dy){const a=document.activeElement,from=shown.find(s=>s.b===a)
  for(const s of shown){if(s===from||(s.role!=='k'&&s.role!=='c'))continue;const vx=s.x-from.x,vy=s.y-from.y,al=vx*dx+vy*dy;if(al<6)continue;
   const sc=al+Math.abs(vx*dy-vy*dx)*2.2;if(sc<bs){bs=sc;best=s}}
  best&&best.b.focus({preventScroll:true})}
-document.addEventListener('keydown',e=>{
+document.addEventListener('keydown',e=>{if(!/^[rRnN]$/.test(e.key)){ride=[];rideAt=0}
  if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='r'||e.key==='R'||e.key==='n'||e.key==='N'){swap(true);return}
@@ -809,13 +837,14 @@ function tick(now){
   target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.6)));
   camera.fov=BASE_FOV+(fl.warp?16:5)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
   speed=Math.sin(Math.PI*t);
-  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1}}
+  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1;pop(now);if(ride.length)rideAt=now+(cur.d===1?900:700)}}
+ if(rideAt&&now>rideAt&&!fl){rideAt=0;go(ride.shift(),false)}
  else if(view){speed=0;const aim=view.target.clone().add(orb.pan),off=view.pos.clone().sub(view.target),f=reduce?0:off.length()*.012;
   const want=aim.clone().addScaledVector(off,orb.zoom),quick=ptr.size||now-zoomAt<900,k=L(quick?.3:.06);
   want.x+=Math.sin(now/4100)*f;want.y+=Math.sin(now/2900)*f*.6;want.z+=Math.cos(now/5300)*f*.5;camera.position.lerp(want,k);target.lerp(aim,quick?k:L(.08))}
  dustMove();
  camera.lookAt(target);farStars.position.copy(camera.position);camera.updateMatrixWorld();
- const settled=!fl;lineMat.opacity+=((settled?.8:.2)-lineMat.opacity)*L(.06);wormMat.opacity+=((settled?.85:.2)-wormMat.opacity)*L(.06);
+ const settled=!fl;for(const m of beams){const o=settled?(hot===m.userData.b?1:hot?.3:.55):.12;m.material.opacity+=(o-m.material.opacity)*L(.12);m.userData.px=hot===m.userData.b?2.6:1.5}
  const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),H=innerHeight,W=innerWidth,kp=H/(2*Math.tan(camera.fov*Math.PI/360));
  tmp2.copy(cur.sprite.position).project(camera);const cx=tmp2.x;
  for(const n of all){const r=R.get(n),awake=r==='c'||r==='k'||isSeen(n);
@@ -833,21 +862,36 @@ function tick(now){
  for(const m of beams){const {a,b,px}=m.userData,pa=a.sprite.position,pb=b.sprite.position;
   tmp.subVectors(pb,pa);const d=tmp.length()||1,ra=a.sc*.3,rb=b.sc*.3,len=d-ra-rb;m.visible=len>0;if(!m.visible)continue;tmp.divideScalar(d);
   m.position.copy(pa).addScaledVector(tmp,ra+len/2);m.quaternion.setFromUnitVectors(YAX,tmp);const w=px*camera.position.distanceTo(m.position)*tf/2;m.scale.set(w,len,w)}
- renderer.render(scene,camera);
+ juiceTick(now);renderer.render(scene,camera);
  // labels; a way out that is off screen waits at the edge, pointing toward it
  ui.classList.toggle('far',orb.zoom>1.7);
- const mx=24,mt=52,mb=30;
+ const mx=24,mt=52,mb=30,placed=[],hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
+ // first note where the labels on screen sit, so the edge arrows can keep clear of them
+ for(const s of shown){if(s.role==='f'||virt.has(s.n))continue;tmp.copy(s.n.sprite.position).project(camera);if(tmp.z>1)continue;
+  const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mb)continue;
+  if(!s.w0){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
+  placed.push([x-Math.max(px,s.w0)/2,y-px/2,x+Math.max(px,s.w0)/2,y+px/2+s.h0+4])}
  for(const s of shown){tmp.copy(virt.get(s.n)||s.n.sprite.position).project(camera);const behind=tmp.z>1;
   let x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(behind){x=W-x;y=H-y}
   const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
   const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mb,edge=off&&s.role==='k'&&!fl;
   if(edge){const ux=x-W/2,uy=y-H/2,f=Math.min((W/2-mx)/Math.max(1e-3,Math.abs(ux)),(uy<0?H/2-mt:H/2-mb)/Math.max(1e-3,Math.abs(uy)));x=W/2+ux*f;y=H/2+uy*f;
-   const L2=Math.hypot(ux,uy)||1;if(!s.lw){s.b.classList.add('edge');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight}const lw=s.lw,lh=s.lh;
-   s.b.style.setProperty('--dx',(-ux/L2*(lw/2+20))+'px');s.b.style.setProperty('--dy',(-uy/L2*(lh/2+20))+'px');s.b.style.setProperty('--ang',Math.atan2(uy,ux)+'rad')}
+   const L2=Math.hypot(ux,uy)||1,tx=-uy/L2,ty=ux/L2;
+   if(!s.lw){s.b.classList.add('edge');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight}const lw=s.lw,lh=s.lh,dx=-ux/L2*(lw/2+20),dy=-uy/L2*(lh/2+20);
+   const box=()=>{const cx=x+dx,cy=y+dy;return [Math.min(x-14,cx-lw/2),Math.min(y-14,cy-lh/2),Math.max(x+14,cx+lw/2),Math.max(y+14,cy+lh/2)]};
+   for(let i=0,sg=1;i<8&&hit(box());i++,sg=-sg){const st=36*(i+1)*sg;x=Math.max(mx,Math.min(W-mx,x+tx*st));y=Math.max(mt,Math.min(H-mb,y+ty*st))}placed.push(box());   // never on top of another label
+   s.b.style.setProperty('--dx',dx+'px');s.b.style.setProperty('--dy',dy+'px');s.b.style.setProperty('--ang',Math.atan2(uy,ux)+'rad')}
   s.b.classList.toggle('edge',edge);
   const sz=edge?28:px;s.x=x;s.y=y;
+  if(!edge&&!off&&s.role!=='f'){if(!s.w0){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const h=s.w0/2+8;s.b.style.setProperty('--sx',(Math.max(h,Math.min(W-h,x))-x)+'px')}   // keep labels on screen
   s.b.style.width=s.b.style.height=sz+'px';s.b.style.transform=`translate(${x-sz/2}px,${y-sz/2}px)`;s.b.style.visibility=off&&!edge?'hidden':'visible'}
 }
+
+function pop(now){if(reduce)return;juice=now;for(const s of sparks){s.visible=true}ringS.visible=true}
+function juiceTick(now){if(!juice)return;const k=(now-juice)/480;if(k>=1){juice=0;ringS.visible=false;sparks.forEach(s=>s.visible=false);return}
+ const p=cur.sprite.position,sc=cur.sc,e=1-Math.pow(1-k,3),c=hueOf(cur);
+ ringS.position.copy(p);ringS.scale.setScalar(sc*(.55+1.5*e));ringS.material.opacity=.7*(1-k);ringS.material.color.copy(c);
+ sparks.forEach((s,i)=>{const a=i/sparks.length*Math.PI*2+.4;s.position.copy(p).add(V(Math.cos(a)*sc*(.35+1.1*e),Math.sin(a)*sc*(.35+1.1*e),2));s.scale.setScalar(sc*.13*(1-k));s.material.opacity=1-k;s.material.color.copy(c)})}
 
 // ---------- start: today's question, or the spot in the link ----------
 resize();
