@@ -22,7 +22,6 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 .node .ar{display:none;position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;line-height:20px;text-align:center;font-size:22px;color:#fff;transform:rotate(var(--ang));text-shadow:0 0 8px #000}
 .node.edge .ar{display:block;color:var(--hue,#fff)}
 .node.c.leaf{cursor:pointer}
-.node.worm .ar{color:#cdbbff}
 .node.c.leaf .l::after{content:'\25B6';display:inline-block;margin-left:.45em;font-size:.6em;vertical-align:.25em;color:#ff5a5a;text-shadow:0 0 10px rgba(255,60,60,.8)}
 .node.worm .l,.node.worm .ar{color:#cdbbff}
 .node.edge .l{top:50%;margin:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));color:rgba(243,241,250,.7);font-size:calc(var(--fs) - 1px);max-width:calc(var(--lw) - 20px)}
@@ -832,13 +831,13 @@ const L=r=>1-Math.pow(1-r,dt*60);
 const sp=new THREE.Vector3();
 function tick(now){
  requestAnimationFrame(tick);dt=Math.min(.25,last?(now-last)/1000:1/60);last=now;
+ if(rideAt&&now>rideAt&&!fl){rideAt=0;go(ride.shift(),false)}   // the next stop of a ride
  if(fl){const t=Math.min(1,(now-fl.start)/fl.dur),e=ease(t),u=1-e;
   camera.position.set(0,0,0).addScaledVector(fl.p0,u*u).addScaledVector(fl.c,2*u*e).addScaledVector(view.pos,e*e);
   target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.6)));
   camera.fov=BASE_FOV+(fl.warp?16:5)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
   speed=Math.sin(Math.PI*t);
   if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1;pop(now);if(ride.length)rideAt=now+(cur.d===1?900:700)}}
- if(rideAt&&now>rideAt&&!fl){rideAt=0;go(ride.shift(),false)}
  else if(view){speed=0;const aim=view.target.clone().add(orb.pan),off=view.pos.clone().sub(view.target),f=reduce?0:off.length()*.012;
   const want=aim.clone().addScaledVector(off,orb.zoom),quick=ptr.size||now-zoomAt<900,k=L(quick?.3:.06);
   want.x+=Math.sin(now/4100)*f;want.y+=Math.sin(now/2900)*f*.6;want.z+=Math.cos(now/5300)*f*.5;camera.position.lerp(want,k);target.lerp(aim,quick?k:L(.08))}
@@ -869,8 +868,8 @@ function tick(now){
  // first note where the labels on screen sit, so the edge arrows can keep clear of them
  for(const s of shown){if(s.role==='f'||virt.has(s.n))continue;tmp.copy(s.n.sprite.position).project(camera);if(tmp.z>1)continue;
   const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mb)continue;
-  if(!s.w0){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
-  placed.push([x-Math.max(px,s.w0)/2,y-px/2,x+Math.max(px,s.w0)/2,y+px/2+s.h0+4])}
+  if(!s.w0&&!s.b.classList.contains('edge')){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const w0=s.w0||120,h0=s.h0||36,px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
+  placed.push([x-Math.max(px,w0)/2,y-px/2,x+Math.max(px,w0)/2,y+px/2+h0+4])}
  for(const s of shown){tmp.copy(virt.get(s.n)||s.n.sprite.position).project(camera);const behind=tmp.z>1;
   let x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(behind){x=W-x;y=H-y}
   const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
@@ -879,7 +878,7 @@ function tick(now){
    const L2=Math.hypot(ux,uy)||1,tx=-uy/L2,ty=ux/L2;
    if(!s.lw){s.b.classList.add('edge');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight}const lw=s.lw,lh=s.lh,dx=-ux/L2*(lw/2+20),dy=-uy/L2*(lh/2+20);
    const box=()=>{const cx=x+dx,cy=y+dy;return [Math.min(x-14,cx-lw/2),Math.min(y-14,cy-lh/2),Math.max(x+14,cx+lw/2),Math.max(y+14,cy+lh/2)]};
-   for(let i=0,sg=1;i<8&&hit(box());i++,sg=-sg){const st=36*(i+1)*sg;x=Math.max(mx,Math.min(W-mx,x+tx*st));y=Math.max(mt,Math.min(H-mb,y+ty*st))}placed.push(box());   // never on top of another label
+   for(let i=0,sg=1;i<6&&hit(box());i++,sg=-sg){const st=36*(i+1)*sg;x=Math.max(mx,Math.min(W-mx,x+tx*st));y=Math.max(mt,Math.min(H-mb,y+ty*st))}placed.push(box());   // never on top of another label
    s.b.style.setProperty('--dx',dx+'px');s.b.style.setProperty('--dy',dy+'px');s.b.style.setProperty('--ang',Math.atan2(uy,ux)+'rad')}
   s.b.classList.toggle('edge',edge);
   const sz=edge?28:px;s.x=x;s.y=y;
