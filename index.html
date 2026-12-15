@@ -665,6 +665,10 @@ const mapEdges=edges.filter(e=>GLOW[e.kind]);for(const e of mapEdges)mp.push(e.a
 const mcol=new Float32Array(mapEdges.length*6);
 mapGeo.setAttribute('position',new THREE.Float32BufferAttribute(mp,3));mapGeo.setAttribute('color',new THREE.BufferAttribute(mcol,3));
 const mapLines=new THREE.LineSegments(mapGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));mapLines.renderOrder=1;scene.add(mapLines);
+// the whole web, shown only as you zoom out for the overview
+const webGeo=new THREE.BufferGeometry(),wc=[];for(const e of mapEdges){const g=GLOW[e.kind]*.8;wc.push(g,g,g,g,g,g)}
+webGeo.setAttribute('position',mapGeo.attributes.position);webGeo.setAttribute('color',new THREE.Float32BufferAttribute(wc,3));
+const webMat=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}),web=new THREE.LineSegments(webGeo,webMat);web.renderOrder=1;web.visible=false;scene.add(web);
 for(const t of topics){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(t),transparent:true,opacity:.09,blending:THREE.AdditiveBlending,depthWrite:false}));h.position.copy(t.pos).add(V(0,0,-90));h.scale.setScalar(560);h.renderOrder=0;scene.add(h)}
 
 const UCYL=new THREE.CylinderGeometry(1,1,1,6,8,true),YAX=V(0,1,0);
@@ -730,7 +734,7 @@ const target=new THREE.Vector3();
 // c: where you are. k: every way out from here. f: the stars around you, unlabelled but tappable.
 function rebuild(viaKey){
  R=new Map();const out=exits(cur);
- for(const n of all)if(n.pos.distanceTo(cur.pos)<460)R.set(n,'f');
+ for(const n of all)if(n.pos.distanceTo(cur.pos)<430)R.set(n,'f');
  for(const n of out)R.set(n,'k');R.set(cur,'c');
  ui.innerHTML='';shown=[];
  for(const [n,role] of R){
@@ -851,7 +855,7 @@ function tick(now){
  const settled=!fl;for(const m of beams){const o=settled?(hot===m.userData.b?1:hot?.3:.55):.12;m.material.opacity+=(o-m.material.opacity)*L(.12);m.userData.px=hot===m.userData.b?2.6:1.5}
  const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),H=innerHeight,W=innerWidth,kp=H/(2*Math.tan(camera.fov*Math.PI/360));
  tmp2.copy(cur.sprite.position).project(camera);const cx=tmp2.x;
- const fogR=210*Math.max(1,orb.zoom*1.4);
+ const fogR=210*Math.max(1,orb.zoom*1.4);webMat.opacity=Math.max(0,Math.min(1,(orb.zoom-1.2)/1.2));web.visible=webMat.opacity>0;
  for(const n of all){const r=R.get(n),awake=r==='c'||r==='k'||isSeen(n);
   const dist=Math.max(1,camera.position.distanceTo(n.pos));let to=r==='c'||r==='k'?1:(awake?.6:.42)*Math.max(0,Math.min(1,1-(n.pos.distanceTo(cur.pos)-fogR)/230));   // fog: the galaxy opens up as you travel
   const px=n.sc*kp*.56/dist;if(r!=='c'&&px>150)to*=Math.max(0,1-(px-150)/60);
