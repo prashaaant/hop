@@ -20,6 +20,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 .node.f .l,.far .node:not(.c) .l{display:none}
 .node.c.leaf .l,.node.c.top .l{font-size:var(--fa);max-width:var(--lc);line-height:1.15;margin-top:6px}
 .node .ar{display:none;position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;line-height:20px;text-align:center;font-size:22px;color:#fff;transform:rotate(var(--ang));text-shadow:0 0 8px #000}
+.node.k.mute:not(:focus):not(.hot) .l,.node.edge:not(.hot):not(:focus) .l{display:none}
 .node.edge .ar{display:block;color:var(--hue,#fff)}
 .node.c.leaf{cursor:pointer}
 .node.c.leaf .l::after{content:'\25B6';display:inline-block;margin-left:.45em;font-size:.6em;vertical-align:.25em;color:#ff5a5a;text-shadow:0 0 10px rgba(255,60,60,.8)}
@@ -629,7 +630,7 @@ const texCache={};
 function starTex(n,shut,asleep,look=0){
  shut=shut||asleep;const key=n.w+':'+vi(n)+(asleep?':s':shut?':z':':'+look);if(texCache[key])return texCache[key];
  const f=FAM[n.w],v=f.c[vi(n)],cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
- if(asleep){x.globalAlpha=.5;x.filter='saturate(.3)'}x.translate(128,128);x.rotate(-8*Math.PI/180);x.scale(1.25,1.25);x.translate(-50,-50);x.lineJoin='round';
+ if(asleep){x.filter='saturate(.3) brightness(.55)'}x.translate(128,128);x.rotate(-8*Math.PI/180);x.scale(1.25,1.25);x.translate(-50,-50);x.lineJoin='round';
  let eye='#fff';
  if(f.k==='rim'){x.shadowColor=v;x.shadowBlur=36;x.fillStyle='#0d0b22';x.fill(P2);x.lineWidth=7;x.strokeStyle=v;x.stroke(P2);x.shadowBlur=14;x.stroke(P2);x.shadowBlur=0}
  else{const [a,b]=v,g=x.createLinearGradient(0,0,100,100);g.addColorStop(0,a);g.addColorStop(.55,b);g.addColorStop(1,shade(b));
@@ -664,6 +665,10 @@ const mapEdges=edges.filter(e=>GLOW[e.kind]);for(const e of mapEdges)mp.push(e.a
 const mcol=new Float32Array(mapEdges.length*6);
 mapGeo.setAttribute('position',new THREE.Float32BufferAttribute(mp,3));mapGeo.setAttribute('color',new THREE.BufferAttribute(mcol,3));
 const mapLines=new THREE.LineSegments(mapGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));mapLines.renderOrder=1;scene.add(mapLines);
+// the whole web, shown only as you zoom out for the overview
+const webGeo=new THREE.BufferGeometry(),wc=[];for(const e of mapEdges){const g=GLOW[e.kind]*.8;wc.push(g,g,g,g,g,g)}
+webGeo.setAttribute('position',mapGeo.attributes.position);webGeo.setAttribute('color',new THREE.Float32BufferAttribute(wc,3));
+const webMat=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}),web=new THREE.LineSegments(webGeo,webMat);web.renderOrder=1;web.visible=false;scene.add(web);
 for(const t of topics){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:colourOf(t),transparent:true,opacity:.09,blending:THREE.AdditiveBlending,depthWrite:false}));h.position.copy(t.pos).add(V(0,0,-90));h.scale.setScalar(560);h.renderOrder=0;scene.add(h)}
 
 const UCYL=new THREE.CylinderGeometry(1,1,1,6,8,true),YAX=V(0,1,0);
@@ -683,8 +688,11 @@ let trailLine=null;
 
 const DEPTH=[0,1.3,1,.78];
 const base=n=>[0,34,24,17][n.d];
+// a solid dark disc behind every star, so lines stop short of it instead of running across it
+const occTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d');x.fillStyle='#000';x.beginPath();x.arc(32,32,31,0,7);x.fill();return new THREE.CanvasTexture(cv)})();
 for(const n of all){const m=new THREE.SpriteMaterial({map:starTex(n,false,true),transparent:true,depthWrite:false,opacity:0});
- n.sprite=new THREE.Sprite(m);n.sprite.renderOrder=3;n.sprite.position.copy(n.pos);n.op=0;n.sc=base(n);n.ph=Math.random()*6.28;n.nb=performance.now()+Math.random()*5000;n.look=0;scene.add(n.sprite)}
+ n.sprite=new THREE.Sprite(m);n.sprite.renderOrder=3;n.sprite.position.copy(n.pos);n.op=0;n.sc=base(n);n.ph=Math.random()*6.28;n.nb=performance.now()+Math.random()*5000;n.look=0;scene.add(n.sprite);
+ n.occ=new THREE.Sprite(new THREE.SpriteMaterial({map:occTex,transparent:true,depthWrite:false,opacity:0}));n.occ.renderOrder=2.5;scene.add(n.occ)}
 
 // ---------- where you have been (kept on this device) ----------
 const pathName=n=>{const a=[];for(let q=n;q;q=q.p)a.unshift(q.n);return a.join('/')};
@@ -699,10 +707,11 @@ function paintMap(){const done=new Map();for(const t of topics){let all1=t.seen;
  const ex=new Set(exits(cur));
  mapEdges.forEach((e,i)=>{if((e.a===cur&&ex.has(e.b))||(e.b===cur&&ex.has(e.a))){mcol.fill(0,i*6,i*6+6);return}
   const ta=topOf(e.a),d=Math.hypot((e.a.pos.x+e.b.pos.x)/2-cur.pos.x,(e.a.pos.y+e.b.pos.y)/2-cur.pos.y);
-  const f=Math.max(.35,Math.min(1.3,1.3-(d-260)/800));   // a little clearer near you, a whisper further out
-  let r,g,b;if(walked.has(ekey(e))){const h=hueOf(ta);r=h.r*.42;g=h.g*.42;b=h.b*.42}
+  const f=Math.max(0,Math.min(1.2,1.2-(d-120)/210));   // clear near you, gone in the fog
+  const next=ex.has(e.a)||ex.has(e.b);   // only the roads one step past your ways out; the rest is fog
+  let r,g,b;if(walked.has(ekey(e))){const h=hueOf(ta);const w=.42*Math.max(f,.3);r=h.r*w;g=h.g*w;b=h.b*w}
   else if(done.get(ta)&&ta===topOf(e.b)){const h=hueOf(ta);r=h.r*.22*f;g=h.g*.22*f;b=h.b*.22*f}
-  else r=g=b=GLOW[e.kind]*f;
+  else r=g=b=next?GLOW[e.kind]*f*.75:0;
   mcol.set([r,g,b,r,g,b],i*6)});mapGeo.attributes.color.needsUpdate=true}
 function markSeen(n){if(n.seen)return;n.seen=true;const k=pathName(n);seen.add(k);try{localStorage.setItem('hop-seen',JSON.stringify([...seen].slice(-600)))}catch(e){}}
 
@@ -725,7 +734,7 @@ const target=new THREE.Vector3();
 // c: where you are. k: every way out from here. f: the stars around you, unlabelled but tappable.
 function rebuild(viaKey){
  R=new Map();const out=exits(cur);
- for(const n of all)if(n.pos.distanceTo(cur.pos)<900)R.set(n,'f');
+ for(const n of all)if(n.pos.distanceTo(cur.pos)<430)R.set(n,'f');
  for(const n of out)R.set(n,'k');R.set(cur,'c');
  ui.innerHTML='';shown=[];
  for(const [n,role] of R){
@@ -748,7 +757,7 @@ function rebuild(viaKey){
 }
 
 function sizeFor(v){const big=Math.min(innerWidth,innerHeight)>620,k=innerHeight/(2*Math.tan(BASE_FOV*Math.PI/360));
- for(const n of all){const r=R.get(n),px=(r==='c'?100:r==='k'?72:46)*DEPTH[n.d]*(big?1.3:1);n.want=px*v.pos.distanceTo(n.pos)/k}}
+ for(const n of all){const r=R.get(n),px=(r==='c'?100:r==='k'?72:32)*DEPTH[n.d]*(big?1.3:1);n.want=px*v.pos.distanceTo(n.pos)/k}}
 
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function fly(to,warp){
@@ -846,12 +855,14 @@ function tick(now){
  const settled=!fl;for(const m of beams){const o=settled?(hot===m.userData.b?1:hot?.3:.55):.12;m.material.opacity+=(o-m.material.opacity)*L(.12);m.userData.px=hot===m.userData.b?2.6:1.5}
  const lo=L(.07),ls=L(.08),lb=Math.pow(.9,dt*60),H=innerHeight,W=innerWidth,kp=H/(2*Math.tan(camera.fov*Math.PI/360));
  tmp2.copy(cur.sprite.position).project(camera);const cx=tmp2.x;
+ const fogR=210*Math.max(1,orb.zoom*1.4);webMat.opacity=Math.max(0,Math.min(1,(orb.zoom-1.2)/1.2));web.visible=webMat.opacity>0;
  for(const n of all){const r=R.get(n),awake=r==='c'||r==='k'||isSeen(n);
-  const dist=Math.max(1,camera.position.distanceTo(n.pos));let to=r==='c'||r==='k'?1:awake?.8:.6;
+  const dist=Math.max(1,camera.position.distanceTo(n.pos));let to=r==='c'||r==='k'?1:(awake?.6:.42)*Math.max(0,Math.min(1,1-(n.pos.distanceTo(cur.pos)-fogR)/230));   // fog: the galaxy opens up as you travel
   const px=n.sc*kp*.56/dist;if(r!=='c'&&px>150)to*=Math.max(0,1-(px-150)/60);
   n.op+=(to-n.op)*lo;n.sc+=((n.want||base(n))-n.sc)*ls;n.bump=(n.bump||0)*lb;n.sprite.material.opacity=n.op;
   const alive=!reduce&&n.op>.05&&awake;n.sprite.position.copy(n.pos);if(alive)n.sprite.position.y+=Math.sin(now/1500+n.ph)*n.sc*.05+Math.sin(n.bump*Math.PI)*n.sc*.12;
   n.sprite.scale.setScalar(n.sc*(1+Math.sin(n.bump*Math.PI)*.14+(alive?Math.sin(now/1200+n.ph)*.025:0)));
+  n.occ.visible=n.op>.02;if(n.occ.visible){n.occ.position.copy(n.sprite.position);n.occ.scale.setScalar(n.sprite.scale.x*.5);n.occ.material.opacity=Math.min(1,n.op*3)}
   if(now>n.nb){n.be=now+140;n.nb=now+2500+Math.random()*5500}const shut=now<n.be;
   // eyes turn toward the star you are on
   let look=0;if(awake&&n!==cur&&px>3){sp.copy(n.pos).project(camera);const g=(cx-sp.x)*W/2/Math.max(30,px*2);look=Math.abs(g-n.look)>.7?Math.max(-2,Math.min(2,Math.round(g))):n.look}
@@ -866,9 +877,14 @@ function tick(now){
  ui.classList.toggle('far',orb.zoom>1.7);
  const mx=24,mt=52,mb=30,placed=[],hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
  // first note where the labels on screen sit, so the edge arrows can keep clear of them
- for(const s of shown){if(s.role==='f'||virt.has(s.n))continue;tmp.copy(s.n.sprite.position).project(camera);if(tmp.z>1)continue;
-  const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mb)continue;
-  if(!s.w0&&!s.b.classList.contains('edge')){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const w0=s.w0||120,h0=s.h0||36,px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
+ const near=[],ccx=(cx+1)/2*W,ccy=(1-tmp2.y)/2*H,act=document.activeElement;
+ for(const s of shown){s.b.classList.toggle('hot',hot===s.n);if(s.role==='f'||virt.has(s.n))continue;tmp.copy(s.n.sprite.position).project(camera);if(tmp.z>1)continue;
+  const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mb)continue;near.push([s,x,y,Math.hypot(x-ccx,y-ccy)])}
+ // only the closest few ways out carry a name; the rest show it when you point at them
+ near.sort((a,b)=>a[3]-b[3]);let named=0;
+ for(const [s,x,y] of near){const loud=s.role==='c'||s.n===cur.p||hot===s.n||act===s.b||(s.role==='k'&&named++<(W<700?3:4));s.b.classList.toggle('mute',!loud);
+  const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
+  if(loud&&!s.w0&&!s.b.classList.contains('edge')){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const w0=loud?s.w0||120:0,h0=loud?s.h0||36:0;
   placed.push([x-Math.max(px,w0)/2,y-px/2,x+Math.max(px,w0)/2,y+px/2+h0+4])}
  for(const s of shown){tmp.copy(virt.get(s.n)||s.n.sprite.position).project(camera);const behind=tmp.z>1;
   let x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(behind){x=W-x;y=H-y}
@@ -876,13 +892,13 @@ function tick(now){
   const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mb,edge=off&&s.role==='k'&&!fl;
   if(edge){const ux=x-W/2,uy=y-H/2,f=Math.min((W/2-mx)/Math.max(1e-3,Math.abs(ux)),(uy<0?H/2-mt:H/2-mb)/Math.max(1e-3,Math.abs(uy)));x=W/2+ux*f;y=H/2+uy*f;
    const L2=Math.hypot(ux,uy)||1,tx=-uy/L2,ty=ux/L2;
-   if(!s.lw){s.b.classList.add('edge');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight}const lw=s.lw,lh=s.lh,dx=-ux/L2*(lw/2+20),dy=-uy/L2*(lh/2+20);
-   const box=()=>{const cx=x+dx,cy=y+dy;return [Math.min(x-14,cx-lw/2),Math.min(y-14,cy-lh/2),Math.max(x+14,cx+lw/2),Math.max(y+14,cy+lh/2)]};
+   if(!s.lw){s.b.classList.add('edge','hot');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight;s.b.classList.toggle('hot',hot===s.n)}const lw=s.lw,lh=s.lh,dx=-ux/L2*(lw/2+20),dy=-uy/L2*(lh/2+20);
+   const lab=hot===s.n||act===s.b,box=()=>{if(!lab)return [x-16,y-16,x+16,y+16];const cx=x+dx,cy=y+dy;return [Math.min(x-14,cx-lw/2),Math.min(y-14,cy-lh/2),Math.max(x+14,cx+lw/2),Math.max(y+14,cy+lh/2)]};
    for(let i=0,sg=1;i<6&&hit(box());i++,sg=-sg){const st=36*(i+1)*sg;x=Math.max(mx,Math.min(W-mx,x+tx*st));y=Math.max(mt,Math.min(H-mb,y+ty*st))}placed.push(box());   // never on top of another label
    s.b.style.setProperty('--dx',dx+'px');s.b.style.setProperty('--dy',dy+'px');s.b.style.setProperty('--ang',Math.atan2(uy,ux)+'rad')}
   s.b.classList.toggle('edge',edge);
   const sz=edge?28:px;s.x=x;s.y=y;
-  if(!edge&&!off&&s.role!=='f'){if(!s.w0){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const h=s.w0/2+8;s.b.style.setProperty('--sx',(Math.max(h,Math.min(W-h,x))-x)+'px')}   // keep labels on screen
+  if(!edge&&!off&&s.role!=='f'&&!s.b.classList.contains('mute')){if(!s.w0){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const h=s.w0/2+8;s.b.style.setProperty('--sx',(Math.max(h,Math.min(W-h,x))-x)+'px')}   // keep labels on screen
   s.b.style.width=s.b.style.height=sz+'px';s.b.style.transform=`translate(${x-sz/2}px,${y-sz/2}px)`;s.b.style.visibility=off&&!edge?'hidden':'visible'}
 }
 
