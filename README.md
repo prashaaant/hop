@@ -12,8 +12,9 @@ All the questions live in one galaxy you can wander. Each question is a bright s
 4. Violet lines are wormholes and echoes: they jump to a star in another corner of the galaxy that shares something (Chenab bridge, Kesarbai Kerkar, octopus and crow intelligence, T rex arms, ...).
 5. Stars you have not visited yet are asleep. Stars you have visited stay awake, and they all watch the star you are on.
 6. Roads you have walked stay lit in their cluster's colour, and a cluster you have fully explored glows.
-7. When you land on a search phrase it shows a ▶: tap it (or press Enter) to open that search on YouTube.
-8. The swap button at the top right (or R) takes you on a short ride to a random search phrase. Tap anywhere to stop the ride.
+7. Where you are is shown in a banner at the bottom, so the map only carries the stars around you. On a search phrase the banner shows a ▶: tap it (or press Enter) to open that search on YouTube.
+8. The counter at the top left shows how many stars you have found. On a first visit, a short tip shows how to travel and how to watch, and goes away once you have done it.
+9. The swap button at the top right (or R) takes you on a short ride to a random search phrase. Tap anywhere to stop the ride.
 
 - Drag to slide across the map. Pinch, scroll, or press + and - to zoom; zoom far out to see the whole galaxy.
 - On a TV or laptop: arrow keys move the highlight to the way out in that direction, Enter flies there, Esc or Backspace goes back up.

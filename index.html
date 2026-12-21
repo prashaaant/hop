@@ -27,15 +27,27 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.3 "S
 .node.worm .l,.node.worm .ar{color:#cdbbff}
 .node.edge .l{top:50%;margin:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));color:rgba(243,241,250,.7);font-size:calc(var(--fs) - 1px);max-width:calc(var(--lw) - 20px)}
 .node:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 18px rgba(255,255,255,.35)}
+#ui{transition:opacity .6s}.intro #ui,.intro #hud{opacity:0}
+#hud{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;font-size:12px;letter-spacing:.04em;color:rgba(243,241,250,.5);pointer-events:none;transition:opacity .6s,color .4s}
+#hud b{font-weight:600;color:rgba(243,241,250,.85)}#hud.up{color:#ffe9a8}
+#hint{position:fixed;left:50%;bottom:calc(var(--hb,60px) + 12px);transform:translateX(-50%);font-size:13px;color:rgba(243,241,250,.85);background:rgba(10,10,24,.6);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:7px 14px;pointer-events:none;opacity:0;transition:opacity .6s;white-space:nowrap}
+#hint.on{opacity:1}
+.node.c .l{display:none}
+#here{position:fixed;left:50%;bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px));transform:translateX(-50%);max-width:min(92vw,820px);width:max-content;background:none;border:0;padding:6px 10px;font:inherit;font-weight:700;font-size:var(--fa);line-height:1.15;text-align:center;color:#fff;text-shadow:0 1px 14px #000,0 0 4px #000;cursor:default;transition:opacity .35s,transform .35s;outline:none;border-radius:10px}
+#here.out{opacity:0;transform:translate(-50%,10px)}.intro #here{opacity:0}
+#here.leaf{cursor:pointer}#here.leaf::after{content:'\25B6';display:inline-block;margin-left:.45em;font-size:.6em;vertical-align:.25em;color:#ff5a5a;text-shadow:0 0 10px rgba(255,60,60,.8)}
+#here:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.8)}
+#hud{text-shadow:0 0 6px #000,0 0 2px #000}
 #swap{position:fixed;top:max(6px,calc(env(safe-area-inset-top) - 8px));right:8px;width:34px;height:34px;border-radius:50%;background:none;border:0;color:rgba(243,241,250,.45);font:inherit;font-size:17px;line-height:34px;padding:0;cursor:pointer;outline:none;transition:color .2s,transform .5s}
 #swap:hover,#swap:focus-visible{color:#fff}
 #swap:focus-visible{box-shadow:0 0 0 1px rgba(255,255,255,.6)}
 #fail{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;padding:24px}
 </style>
 </head>
-<body>
+<body class="intro">
 <canvas id="gl"></canvas>
 <div id="ui"></div>
+<div id="hud" aria-live="polite"></div><div id="hint" role="status"></div><button id="here" type="button" class="out"></button>
 <button id="swap" type="button" aria-label="Another question" title="Another question">&#8635;</button>
 <div id="fail">loading the sky<br>(needs WebGL and a connection to cdn.jsdelivr.net)</div>
 
@@ -713,7 +725,21 @@ function paintMap(){const done=new Map();for(const t of topics){let all1=t.seen;
   else if(done.get(ta)&&ta===topOf(e.b)){const h=hueOf(ta);r=h.r*.22*f;g=h.g*.22*f;b=h.b*.22*f}
   else r=g=b=next?GLOW[e.kind]*f*.75:0;
   mcol.set([r,g,b,r,g,b],i*6)});mapGeo.attributes.color.needsUpdate=true}
-function markSeen(n){if(n.seen)return;n.seen=true;const k=pathName(n);seen.add(k);try{localStorage.setItem('hop-seen',JSON.stringify([...seen].slice(-600)))}catch(e){}}
+const hudEl=document.getElementById('hud'),hintEl=document.getElementById('hint');
+function hud(up){let c=0;for(const n of all)if(n.seen)c++;hudEl.innerHTML='&#9733; <b>'+c+'</b> of '+all.length+' found';if(up){hudEl.classList.add('up');clearTimeout(hud.t);hud.t=setTimeout(()=>hudEl.classList.remove('up'),900)}}
+// two tips for a first visit: how to travel, and how to watch; each goes once it has been used
+let tips={};try{tips=JSON.parse(localStorage.getItem('hop-tips')||'{}')}catch(e){}
+const tipDone=k=>{if(tips[k])return;tips[k]=1;try{localStorage.setItem('hop-tips',JSON.stringify(tips))}catch(e){}};
+const hereEl=document.getElementById('here');let mbx=30;   // room kept clear at the bottom for the banner and the tip
+const roomBelow=()=>{mbx=(hereEl.classList.contains('out')?30:hereEl.offsetHeight+26)+(hintEl.classList.contains('on')?hintEl.offsetHeight+12:0)};
+function setHere(){hereEl.textContent=cur.n;hereEl.classList.toggle('leaf',cur.d===3);hereEl.setAttribute('aria-label',cur.d===3?'Search YouTube for '+cur.n:cur.n+', you are here');hereEl.tabIndex=cur.d===3?0:-1;hereEl.classList.remove('out');document.body.style.setProperty('--hb',(hereEl.offsetHeight+18)+'px');roomBelow()}
+hereEl.addEventListener('click',e=>{e.stopPropagation();cur.bump=1;if(cur.d===3)watch(cur)});
+addEventListener('resize',()=>{if(cur&&!hereEl.classList.contains('out'))setHere()});
+function hint(){const fine=!matchMedia('(pointer:coarse)').matches;let t='';
+ if(!tips.hop)t=fine?'Click a star or use the arrow keys to travel':'Tap a star to travel';
+ else if(!tips.watch&&cur&&cur.d===3)t=fine?'Click \u25B6 or press Enter to watch on YouTube':'Tap \u25B6 to watch on YouTube';
+ if(t)hintEl.textContent=t;hintEl.classList.toggle('on',!!t);roomBelow()}
+function markSeen(n){if(n.seen)return;n.seen=true;const k=pathName(n);seen.add(k);if(cur)hud(true);try{localStorage.setItem('hop-seen',JSON.stringify([...seen].slice(-600)))}catch(e){}}
 
 // ---------- views: the map never turns, so up, down, left and right always mean the same thing ----------
 const tall=()=>innerWidth<innerHeight*.9;
@@ -723,6 +749,7 @@ function viewOf(n){let t,R;
  if(n.d===1){t=n.pos.clone();R=205}
  else if(n.d===2){t=n.pos.clone().add(n.pos.clone().sub(n.p.pos).setZ(0).setLength(30));R=tall()?160:138}
  else{t=n.p.pos.clone().lerp(n.pos,.45);R=122}
+ t.y-=R*.16;   // sit a little above centre, leaving room for the banner
  const d=R/Math.tan(halfMin());return {pos:t.clone().add(V(0,-d*TILT,d)),target:t}}
 
 // ---------- ui ----------
@@ -768,9 +795,9 @@ function fly(to,warp){
  fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3200,Math.max(2000,d*1.6)):Math.min(2200,Math.max(1200,d*5)),warp};
 }
 // The way out: a plain YouTube search link works on every phone and browser (and opens the app where it can).
-function watch(n){window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(n.n),'_blank','noopener')}
+function watch(n){tipDone('watch');hint();window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(n.n),'_blank','noopener')}
 const today=()=>{const order=mix(topics,seed('hop days')),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);return order[day%order.length]};
-function go(n,viaKey,warp){if(!n)return;const from=cur;cur=n;markSeen(n);if(from)walk(from,n);
+function go(n,viaKey,warp,auto){if(!n)return;const from=cur;cur=n;markSeen(n);if(from){walk(from,n);if(!warp&&!auto)tipDone('hop')}hintEl.classList.remove('on');hereEl.classList.add('out');mbx=30;
  const jump=warp||!from||from.pos.distanceTo(n.pos)>700;if(jump)trail=[];   // the dashed trail only joins nearby steps
  if(trail[trail.length-1]!==n)trail.push(n);if(trail.length>14)trail.shift();
  history.replaceState(null,'',n===today()?location.pathname+location.search:'#'+encodeURIComponent(pathName(n)).replace(/%2F/g,'/'));
@@ -814,6 +841,7 @@ document.addEventListener('keydown',e=>{if(!/^[rRnN]$/.test(e.key)){ride=[];ride
  if(e.key==='Escape'||e.key==='Backspace'){if(cur.p){e.preventDefault();go(cur.p,true)}return}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='r'||e.key==='R'||e.key==='n'||e.key==='N'){swap(true);return}
+ if(e.key==='Enter'&&cur.d===3){const a=document.activeElement;if(!a||a===document.body||a===canvas){e.preventDefault();watch(cur);return}}   // nothing picked: Enter watches
  if(e.key==='+'||e.key==='='){zoomBy(1/1.35);return}if(e.key==='-'||e.key==='_'){zoomBy(1.35);return}
  const D={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!D)return;e.preventDefault();if(!fl)steer(D[0],D[1]);
 });
@@ -840,13 +868,13 @@ const L=r=>1-Math.pow(1-r,dt*60);
 const sp=new THREE.Vector3();
 function tick(now){
  requestAnimationFrame(tick);dt=Math.min(.25,last?(now-last)/1000:1/60);last=now;
- if(rideAt&&now>rideAt&&!fl){rideAt=0;go(ride.shift(),false)}   // the next stop of a ride
+ if(rideAt&&now>rideAt&&!fl){rideAt=0;go(ride.shift(),false,false,true)}   // the next stop of a ride
  if(fl){const t=Math.min(1,(now-fl.start)/fl.dur),e=ease(t),u=1-e;
   camera.position.set(0,0,0).addScaledVector(fl.p0,u*u).addScaledVector(fl.c,2*u*e).addScaledVector(view.pos,e*e);
   target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.6)));
   camera.fov=BASE_FOV+(fl.warp?16:5)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
   speed=Math.sin(Math.PI*t);
-  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1;pop(now);if(ride.length)rideAt=now+(cur.d===1?900:700)}}
+  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1;pop(now);if(document.body.classList.contains('intro')){document.body.classList.remove('intro');hud()}setHere();hint();if(ride.length)rideAt=now+(cur.d===1?900:700)}}
  else if(view){speed=0;const aim=view.target.clone().add(orb.pan),off=view.pos.clone().sub(view.target),f=reduce?0:off.length()*.012;
   const want=aim.clone().addScaledVector(off,orb.zoom),quick=ptr.size||now-zoomAt<900,k=L(quick?.3:.06);
   want.x+=Math.sin(now/4100)*f;want.y+=Math.sin(now/2900)*f*.6;want.z+=Math.cos(now/5300)*f*.5;camera.position.lerp(want,k);target.lerp(aim,quick?k:L(.08))}
@@ -875,21 +903,20 @@ function tick(now){
  juiceTick(now);renderer.render(scene,camera);
  // labels; a way out that is off screen waits at the edge, pointing toward it
  ui.classList.toggle('far',orb.zoom>1.7);
- const mx=24,mt=52,mb=30,placed=[],hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
+ const mx=24,mt=52,mo=30,mb=mbx,placed=[],hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
  // first note where the labels on screen sit, so the edge arrows can keep clear of them
  const near=[],ccx=(cx+1)/2*W,ccy=(1-tmp2.y)/2*H,act=document.activeElement;
  for(const s of shown){s.b.classList.toggle('hot',hot===s.n);if(s.role==='f'||virt.has(s.n))continue;tmp.copy(s.n.sprite.position).project(camera);if(tmp.z>1)continue;
-  const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mb)continue;near.push([s,x,y,Math.hypot(x-ccx,y-ccy)])}
+  const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mo)continue;near.push([s,x,y,Math.hypot(x-ccx,y-ccy)])}
  // only the closest few ways out carry a name; the rest show it when you point at them
  near.sort((a,b)=>a[3]-b[3]);let named=0;
- for(const [s,x,y] of near){const loud=s.role==='c'||s.n===cur.p||hot===s.n||act===s.b||(s.role==='k'&&named++<(W<700?3:4));s.b.classList.toggle('mute',!loud);
-  const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
+ for(const [s,x,y] of near){const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos))),clear=y+px/2+(s.h0||36)+4<H-mb,loud=clear&&s.n===cur.p||hot===s.n||act===s.b||(clear&&s.role==='k'&&named++<(W<700?4:5));s.b.classList.toggle('mute',!loud);
   if(loud&&!s.w0&&!s.b.classList.contains('edge')){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const w0=loud?s.w0||120:0,h0=loud?s.h0||36:0;
   placed.push([x-Math.max(px,w0)/2,y-px/2,x+Math.max(px,w0)/2,y+px/2+h0+4])}
  for(const s of shown){tmp.copy(virt.get(s.n)||s.n.sprite.position).project(camera);const behind=tmp.z>1;
   let x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(behind){x=W-x;y=H-y}
   const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
-  const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mb,edge=off&&s.role==='k'&&!fl;
+  const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mo,edge=off&&s.role==='k'&&!fl;
   if(edge){const ux=x-W/2,uy=y-H/2,f=Math.min((W/2-mx)/Math.max(1e-3,Math.abs(ux)),(uy<0?H/2-mt:H/2-mb)/Math.max(1e-3,Math.abs(uy)));x=W/2+ux*f;y=H/2+uy*f;
    const L2=Math.hypot(ux,uy)||1,tx=-uy/L2,ty=ux/L2;
    if(!s.lw){s.b.classList.add('edge','hot');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight;s.b.classList.toggle('hot',hot===s.n)}const lw=s.lw,lh=s.lh,dx=-ux/L2*(lw/2+20),dy=-uy/L2*(lh/2+20);
