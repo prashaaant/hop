@@ -735,7 +735,7 @@ const roomBelow=()=>{mbx=(hereEl.classList.contains('out')?30:hereEl.offsetHeigh
 function setHere(){hereEl.textContent=cur.n;hereEl.classList.toggle('leaf',cur.d===3);hereEl.setAttribute('aria-label',cur.d===3?'Search YouTube for '+cur.n:cur.n+', you are here');hereEl.tabIndex=cur.d===3?0:-1;hereEl.classList.remove('out');document.body.style.setProperty('--hb',(hereEl.offsetHeight+18)+'px');roomBelow()}
 hereEl.addEventListener('click',e=>{e.stopPropagation();cur.bump=1;if(cur.d===3)watch(cur)});
 addEventListener('resize',()=>{if(cur&&!hereEl.classList.contains('out'))setHere()});
-function hint(){const fine=matchMedia('(pointer:fine)').matches;let t='';
+function hint(){const fine=!matchMedia('(pointer:coarse)').matches;let t='';
  if(!tips.hop)t=fine?'Click a star or use the arrow keys to travel':'Tap a star to travel';
  else if(!tips.watch&&cur&&cur.d===3)t=fine?'Click \u25B6 or press Enter to watch on YouTube':'Tap \u25B6 to watch on YouTube';
  if(t)hintEl.textContent=t;hintEl.classList.toggle('on',!!t);roomBelow()}
@@ -903,21 +903,20 @@ function tick(now){
  juiceTick(now);renderer.render(scene,camera);
  // labels; a way out that is off screen waits at the edge, pointing toward it
  ui.classList.toggle('far',orb.zoom>1.7);
- const mx=24,mt=52,mb=mbx,placed=[],hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
+ const mx=24,mt=52,mo=30,mb=mbx,placed=[],hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
  // first note where the labels on screen sit, so the edge arrows can keep clear of them
  const near=[],ccx=(cx+1)/2*W,ccy=(1-tmp2.y)/2*H,act=document.activeElement;
  for(const s of shown){s.b.classList.toggle('hot',hot===s.n);if(s.role==='f'||virt.has(s.n))continue;tmp.copy(s.n.sprite.position).project(camera);if(tmp.z>1)continue;
-  const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mb)continue;near.push([s,x,y,Math.hypot(x-ccx,y-ccy)])}
+  const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(x<mx||x>W-mx||y<mt||y>H-mo)continue;near.push([s,x,y,Math.hypot(x-ccx,y-ccy)])}
  // only the closest few ways out carry a name; the rest show it when you point at them
  near.sort((a,b)=>a[3]-b[3]);let named=0;
- for(const [s,x,y] of near){const clear=y<H-mb-40,loud=clear&&s.n===cur.p||hot===s.n||act===s.b||(clear&&s.role==='k'&&named++<(W<700?4:5));s.b.classList.toggle('mute',!loud);
-  const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
+ for(const [s,x,y] of near){const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos))),clear=y+px/2+(s.h0||36)+4<H-mb,loud=clear&&s.n===cur.p||hot===s.n||act===s.b||(clear&&s.role==='k'&&named++<(W<700?4:5));s.b.classList.toggle('mute',!loud);
   if(loud&&!s.w0&&!s.b.classList.contains('edge')){s.w0=s.l.offsetWidth;s.h0=s.l.offsetHeight}const w0=loud?s.w0||120:0,h0=loud?s.h0||36:0;
   placed.push([x-Math.max(px,w0)/2,y-px/2,x+Math.max(px,w0)/2,y+px/2+h0+4])}
  for(const s of shown){tmp.copy(virt.get(s.n)||s.n.sprite.position).project(camera);const behind=tmp.z>1;
   let x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*H;if(behind){x=W-x;y=H-y}
   const px=Math.max(28,s.n.sc*.56*kp/Math.max(1,camera.position.distanceTo(s.n.pos)));
-  const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mb,edge=off&&s.role==='k'&&!fl;
+  const off=virt.has(s.n)||behind||x<mx||x>W-mx||y<mt||y>H-mo,edge=off&&s.role==='k'&&!fl;
   if(edge){const ux=x-W/2,uy=y-H/2,f=Math.min((W/2-mx)/Math.max(1e-3,Math.abs(ux)),(uy<0?H/2-mt:H/2-mb)/Math.max(1e-3,Math.abs(uy)));x=W/2+ux*f;y=H/2+uy*f;
    const L2=Math.hypot(ux,uy)||1,tx=-uy/L2,ty=ux/L2;
    if(!s.lw){s.b.classList.add('edge','hot');s.lw=s.l.offsetWidth;s.lh=s.l.offsetHeight;s.b.classList.toggle('hot',hot===s.n)}const lw=s.lw,lh=s.lh,dx=-ux/L2*(lw/2+20),dy=-uy/L2*(lh/2+20);
