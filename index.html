@@ -790,10 +790,12 @@ const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function fly(to,warp){
  const p0=camera.position.clone(),t0=target.clone();view=to;
  const d=p0.distanceTo(to.pos);
- if(reduce){camera.position.copy(to.pos);target.copy(to.target);fl=null;return}
+ if(reduce){camera.position.copy(to.pos);target.copy(to.target);fl=null;arrive(performance.now());return}   // no flight, so land right away
  const mid=p0.clone().lerp(to.pos,.5).add(V(0,0,Math.min(900,d*(warp?.45:.3))));   // rise out of the map a little, then come down
  fl={p0,c:mid,t0,start:performance.now(),dur:warp?Math.min(3200,Math.max(2000,d*1.6)):Math.min(2200,Math.max(1200,d*5)),warp};
 }
+// Landing on a star, at the end of a flight or straight away with reduced motion: show the banner, the tip and the next ride stop.
+function arrive(now){cur.bump=1;pop(now);if(document.body.classList.contains('intro')){document.body.classList.remove('intro');hud()}setHere();hint();if(ride.length)rideAt=now+(cur.d===1?900:700)}
 // The way out: a plain YouTube search link works on every phone and browser (and opens the app where it can).
 function watch(n){tipDone('watch');hint();window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(n.n),'_blank','noopener')}
 const today=()=>{const order=mix(topics,seed('hop days')),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);return order[day%order.length]};
@@ -874,7 +876,7 @@ function tick(now){
   target.copy(fl.t0).lerp(view.target,ease(Math.min(1,t*1.6)));
   camera.fov=BASE_FOV+(fl.warp?16:5)*Math.sin(Math.PI*e);camera.updateProjectionMatrix();
   speed=Math.sin(Math.PI*t);
-  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();cur.bump=1;pop(now);if(document.body.classList.contains('intro')){document.body.classList.remove('intro');hud()}setHere();hint();if(ride.length)rideAt=now+(cur.d===1?900:700)}}
+  if(t>=1){fl=null;camera.fov=BASE_FOV;camera.updateProjectionMatrix();arrive(now)}}
  else if(view){speed=0;const aim=view.target.clone().add(orb.pan),off=view.pos.clone().sub(view.target),f=reduce?0:off.length()*.012;
   const want=aim.clone().addScaledVector(off,orb.zoom),quick=ptr.size||now-zoomAt<900,k=L(quick?.3:.06);
   want.x+=Math.sin(now/4100)*f;want.y+=Math.sin(now/2900)*f*.6;want.z+=Math.cos(now/5300)*f*.5;camera.position.lerp(want,k);target.lerp(aim,quick?k:L(.08))}
